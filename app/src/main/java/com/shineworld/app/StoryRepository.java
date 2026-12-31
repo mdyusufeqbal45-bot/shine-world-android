@@ -20,20 +20,7 @@ final class StoryRepository {
         return new JSONArray(call(path, "GET", null));
     }
 
-    void publish(String author, String body) throws Exception {
-        JSONObject row = new JSONObject();
-        row.put("user_id", userId());
-        row.put("author_name", author);
-        row.put("body", body);
-        JSONObject wrapper = new JSONObject();
-        // user_id is supplied by the authenticated session; caller passes it in author/body only.
-        row.remove("user_id");
-        row.put("author_name", author);
-        row.put("body", body);
-        call("/rest/v1/stories", "POST", new JSONArray().put(row).toString());
-    }
-
-    void publish(String userId, String author, String body, boolean ignored) throws Exception {
+    void publish(String userId, String author, String body) throws Exception {
         JSONObject row = new JSONObject();
         row.put("user_id", userId);
         row.put("author_name", author);
