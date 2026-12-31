@@ -116,7 +116,7 @@ public class NativeMessagesActivity extends Activity {
         String status=state.optString("status","none");
         if("pending".equals(status)&&!userId.equals(state.optString("requested_by"))){
             Button accept=button("Accept message request");accept.setOnClickListener(v->runRpc("shine_message_accept_request",args("p_other_user",selected.optString("user_id")),this::loadThread));root.addView(accept);
-            Button reject=button("Reject request");reject.setOnClickListener(v->runRpc("shine_message_reject_request",new JSONObject().put("p_other_user",selected.optString("user_id")),this::showMembers));root.addView(reject);
+            Button reject=button("Reject request");reject.setOnClickListener(v->runRpc("shine_message_reject_request",args("p_other_user",selected.optString("user_id")),this::showMembers));root.addView(reject);
         }
         scroll=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(0,dp(8),0,dp(8));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         for(int i=0;i<messages.length();i++){
