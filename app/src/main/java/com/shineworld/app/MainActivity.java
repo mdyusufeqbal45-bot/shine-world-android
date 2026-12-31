@@ -79,7 +79,7 @@ public class MainActivity extends Activity {
         swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
         swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && web.canScrollVertically(-1));
         swipeRefresh.setOnRefreshListener(() -> { if (web != null) web.reload(); else swipeRefresh.setRefreshing(false); });
-        swipeRefresh.addView(frame, new SwipeRefreshLayout.LayoutParams(-1,-1));
+        swipeRefresh.addView(frame, new android.view.ViewGroup.LayoutParams(-1,-1));
         setContentView(swipeRefresh);
 
         WebSettings settings = web.getSettings();
