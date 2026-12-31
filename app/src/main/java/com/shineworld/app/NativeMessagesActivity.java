@@ -114,7 +114,7 @@ public class NativeMessagesActivity extends Activity {
         shell(selected.optString("display_name","Conversation"));
         String status=state.optString("status","none");
         if("pending".equals(status)&&!userId.equals(state.optString("requested_by"))){
-            Button accept=button("Accept message request");accept.setOnClickListener(v->runRpc("shine_message_accept_request",new JSONObject().put("p_other_user",selected.optString("user_id")),this::loadThread));root.addView(accept);
+            Button accept=button("Accept message request");accept.setOnClickListener(v->runRpc("shine_message_accept_request",args("p_other_user",selected.optString("user_id")),this::loadThread));root.addView(accept);
             Button reject=button("Reject request");reject.setOnClickListener(v->runRpc("shine_message_reject_request",new JSONObject().put("p_other_user",selected.optString("user_id")),this::showMembers));root.addView(reject);
         }
         scroll=new ScrollView(this);content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(0,dp(8),0,dp(8));scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -133,6 +133,7 @@ public class NativeMessagesActivity extends Activity {
         send.setOnClickListener(v->{String body=composer.getText().toString().trim();if(body.isEmpty())return;send.setEnabled(false);io.execute(()->{try{Object result=rpc("shine_send_message",new JSONObject().put("p_recipient",selected.optString("user_id")).put("p_body",body));if(result==null)throw new Exception("Server did not confirm the message.");runOnUiThread(()->{composer.setText("");loadThread();});}catch(Exception e){runOnUiThread(()->{send.setEnabled(true);Toast.makeText(this,"Send failed: "+e.getMessage(),Toast.LENGTH_LONG).show();});}});});
         if("blocked".equals(status)||"rejected".equals(status))remaining.setText("This conversation is "+status+".");
     }
+    private JSONObject args(String key,String value){JSONObject o=new JSONObject();try{o.put(key,value);}catch(Exception ignored){}return o;}
     private interface Done{void run();}
     private void runRpc(String name,JSONObject args,Done done){io.execute(()->{try{rpc(name,args);runOnUiThread(done::run);}catch(Exception e){runOnUiThread(()->Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show());}});}
     private void showError(String message){shell("Messages");TextView t=label(message,13,Color.WHITE,false);root.addView(t);}
