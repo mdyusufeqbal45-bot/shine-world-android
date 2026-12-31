@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         return t;
     }
     private void heading() {
-        TextView logo = text("S", 46, GOLD, true); logo.setGravity(Gravity.CENTER);
+        ImageView logo = new ImageView(this); logo.setImageResource(R.drawable.ic_shine_world); logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(76), dp(76)); lp.bottomMargin=dp(10); root.addView(logo,lp);
         TextView title=text("SHINE WORLD",25,Color.WHITE,true); title.setGravity(Gravity.CENTER); root.addView(title);
         TextView sub=text("INCOGNITO EXPERIENCE",11,GOLD,true); sub.setGravity(Gravity.CENTER);
