@@ -28,8 +28,7 @@ public class StoryActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        token=getSharedPreferences("shine_secure_session",MODE_PRIVATE).getString("access_token","");
-        // EncryptedSharedPreferences is used by MainActivity; read the same encrypted store below.
+        // Read the same encrypted session created by MainActivity.
         try {
             androidx.security.crypto.MasterKey mk = new androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build();
             androidx.security.crypto.EncryptedSharedPreferences sp = androidx.security.crypto.EncryptedSharedPreferences.create(this,"shine_secure_session",mk,
