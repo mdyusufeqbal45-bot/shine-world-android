@@ -1,6 +1,9 @@
 package com.shineworld.app;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.webkit.PermissionRequest;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,6 +32,8 @@ public class MainActivity extends Activity {
     private ProgressBar progress;
     private android.webkit.ValueCallback<Uri[]> fileCallback;
     private static final int FILE_CHOOSER = 701;
+    private static final int WEB_PERMISSION_REQUEST = 702;
+    private PermissionRequest pendingWebPermission;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable authSync = new Runnable() {
         @Override public void run() {
@@ -98,6 +103,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
                 progress.setVisibility(View.GONE);
+                view.evaluateJavascript("(function(){try{document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self'));const mo=new MutationObserver(()=>document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self')));mo.observe(document.documentElement,{childList:true,subtree:true});window.open=function(u){if(u)location.href=u;return window;};}catch(e){}})();", null);
                 handler.removeCallbacks(authSync);
                 authSync.run();
             }
@@ -106,6 +112,32 @@ public class MainActivity extends Activity {
             @Override public void onProgressChanged(WebView view, int value) {
                 progress.setProgress(value);
                 progress.setVisibility(value >= 100 ? View.GONE : View.VISIBLE);
+            }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean needsCamera = false, needsMic = false;
+                    for (String resource : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) needsCamera = true;
+                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) needsMic = true;
+                    }
+                    boolean cameraOk = !needsCamera || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+                    boolean micOk = !needsMic || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+                    if (cameraOk && micOk) {
+                        java.util.ArrayList<String> allowed = new java.util.ArrayList<>();
+                        for (String resource : request.getResources()) {
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && needsCamera) allowed.add(resource);
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && needsMic) allowed.add(resource);
+                        }
+                        if (!allowed.isEmpty()) request.grant(allowed.toArray(new String[0])); else request.deny();
+                    } else {
+                        if (pendingWebPermission != null) pendingWebPermission.deny();
+                        pendingWebPermission = request;
+                        java.util.ArrayList<String> ask = new java.util.ArrayList<>();
+                        if (needsCamera && !cameraOk) ask.add(Manifest.permission.CAMERA);
+                        if (needsMic && !micOk) ask.add(Manifest.permission.RECORD_AUDIO);
+                        requestPermissions(ask.toArray(new String[0]), WEB_PERMISSION_REQUEST);
+                    }
+                });
             }
             @Override public boolean onShowFileChooser(WebView view, android.webkit.ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -133,6 +165,23 @@ public class MainActivity extends Activity {
                     .putString("user_id", s.optString("user_id")).apply();
                 ShineApplication.syncToken(MainActivity.this);
             } catch (Exception ignored) {}
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == WEB_PERMISSION_REQUEST && pendingWebPermission != null) {
+            boolean ok = true;
+            for (int result : grantResults) if (result != PackageManager.PERMISSION_GRANTED) ok = false;
+            if (ok) {
+                java.util.ArrayList<String> allowed = new java.util.ArrayList<>();
+                for (String resource : pendingWebPermission.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) allowed.add(resource);
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) allowed.add(resource);
+                }
+                if (!allowed.isEmpty()) pendingWebPermission.grant(allowed.toArray(new String[0])); else pendingWebPermission.deny();
+            } else pendingWebPermission.deny();
+            pendingWebPermission = null;
         }
     }
 
