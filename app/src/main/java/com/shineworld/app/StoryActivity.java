@@ -3,6 +3,8 @@ package com.shineworld.app;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -24,6 +26,8 @@ public class StoryActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private LinearLayout list;
     private String token, userId;
+    private Uri selectedImageUri;
+    private TextView selectedImageStatus;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -93,13 +97,47 @@ public class StoryActivity extends Activity {
         }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Like failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
     }
     private void composeStory(){
-        EditText input=new EditText(this);input.setHint("What would you like to share?");input.setMinLines(3);input.setGravity(Gravity.TOP);
-        new AlertDialog.Builder(this).setTitle("Publish a story").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{
-            String body=input.getText().toString().trim();if(body.isEmpty()){Toast.makeText(this,"Write something first.",Toast.LENGTH_SHORT).show();return;}
-            io.execute(()->{try{api("/rest/v1/stories","POST",new JSONObject().put("user_id",userId).put("author_name","Member").put("body",body));
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(8),dp(4),dp(8),0);
+        EditText input=new EditText(this);input.setHint("What would you like to share?");input.setMinLines(3);input.setGravity(Gravity.TOP);form.addView(input);
+        Button pick=new Button(this);pick.setText("Choose photo");pick.setAllCaps(false);form.addView(pick);
+        selectedImageStatus=label(selectedImageUri==null?"No photo selected":"Photo selected",12,Color.LTGRAY,false);form.addView(selectedImageStatus);
+        pick.setOnClickListener(v->{Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("image/*");startActivityForResult(intent,4102);});
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Publish a story").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Publish",null).create();
+        dialog.setOnShowListener(x->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String body=input.getText().toString().trim();if(body.isEmpty()&&selectedImageUri==null){Toast.makeText(this,"Write something or choose a photo.",Toast.LENGTH_SHORT).show();return;}
+            dialog.dismiss();
+            io.execute(()->{try{
+                String imagePath=selectedImageUri==null?null:uploadStoryImage(selectedImageUri);
+                JSONObject row=new JSONObject();row.put("user_id",userId);row.put("author_name","Member");row.put("body",body.isEmpty()?"📷":body);row.put("image_path",imagePath==null?JSONObject.NULL:imagePath);
+                api("/rest/v1/stories","POST",row);
+                selectedImageUri=null;
                 runOnUiThread(()->{Toast.makeText(this,"Story published.",Toast.LENGTH_SHORT).show();loadStories();});
             }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Publish failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
-        }).show();
+        }));
+        dialog.show();
+    }
+    private String uploadStoryImage(Uri uri)throws Exception{
+        String mime=getContentResolver().getType(uri);if(mime==null||!mime.startsWith("image/"))throw new Exception("Choose a valid image file.");
+        String ext=mime.equals("image/png")?".png":mime.equals("image/webp")?".webp":".jpg";
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new Exception("Could not read the selected photo.");byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))>0){buffer.write(chunk,0,n);if(buffer.size()>8*1024*1024)throw new Exception("Photo must be smaller than 8 MB.");}}
+        String path=userId+"/"+java.util.UUID.randomUUID()+ext;
+        HttpURLConnection c=(HttpURLConnection)new URL(BASE+"/storage/v1/object/shine-story-images/"+path).openConnection();
+        c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(30000);c.setDoOutput(true);
+        c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type",mime);c.setRequestProperty("x-upsert","false");
+        try(OutputStream out=c.getOutputStream()){out.write(buffer.toByteArray());}
+        int status=c.getResponseCode();InputStream response=status>=200&&status<300?c.getInputStream():c.getErrorStream();StringBuilder message=new StringBuilder();
+        if(response!=null)try(BufferedReader reader=new BufferedReader(new InputStreamReader(response,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)message.append(line);}
+        c.disconnect();if(status<200||status>=300)throw new Exception("Photo upload failed ("+status+"): "+message);
+        return path;
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==4102&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            selectedImageUri=data.getData();
+            try{getContentResolver().takePersistableUriPermission(selectedImageUri,data.getFlags()&Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+            if(selectedImageStatus!=null)selectedImageStatus.setText("Photo selected ✓");
+        }
     }
     private void commentStory(String storyId){
         EditText input=new EditText(this);input.setHint("Write a comment");input.setMaxLines(4);
