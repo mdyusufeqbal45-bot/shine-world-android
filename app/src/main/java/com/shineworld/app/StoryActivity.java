@@ -1,0 +1,113 @@
+package com.shineworld.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.widget.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class StoryActivity extends Activity {
+    private static final String BASE = "https://qqmvhfabsnhhckvadvrd.supabase.co";
+    private static final String KEY = "sb_publishable_B4Z9v9UCHHQYrn8NEQ5BTw_HF9KoN3s";
+    private static final int GOLD = Color.rgb(224,183,83), BG = Color.rgb(13,15,20), PANEL = Color.rgb(26,29,37);
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private LinearLayout list;
+    private String token, userId;
+
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
+        token=getSharedPreferences("shine_secure_session",MODE_PRIVATE).getString("access_token","");
+        // EncryptedSharedPreferences is used by MainActivity; read the same encrypted store below.
+        try {
+            androidx.security.crypto.MasterKey mk = new androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build();
+            androidx.security.crypto.EncryptedSharedPreferences sp = androidx.security.crypto.EncryptedSharedPreferences.create(this,"shine_secure_session",mk,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
+            token=sp.getString("access_token",""); userId=sp.getString("user_id","");
+        } catch(Exception e) { token=""; userId=""; }
+        render(); loadStories();
+    }
+    private int dp(int x){return (int)(x*getResources().getDisplayMetrics().density+.5f);}
+    private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private Button btn(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(Color.BLACK);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(GOLD));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(48));p.bottomMargin=dp(10);return b;}
+    private void render(){
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(18),dp(18),dp(18),dp(20));page.setBackgroundColor(BG);
+        TextView title=label("SHINE WORLD · STORY LOUNGE",20,Color.WHITE,true);title.setGravity(Gravity.CENTER);page.addView(title);
+        TextView sub=label("Your community stories",13,GOLD,false);sub.setGravity(Gravity.CENTER);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);page.addView(sub,sp);
+        Button compose=btn("＋ Publish a story");compose.setOnClickListener(v->composeStory());page.addView(compose);
+        Button refresh=btn("Refresh stories");refresh.setOnClickListener(v->loadStories());page.addView(refresh);
+        ScrollView scroll=new ScrollView(this);list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        setContentView(page);
+    }
+    private JSONObject api(String path,String method,JSONObject body) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(BASE+path).openConnection();c.setRequestMethod(method);c.setConnectTimeout(15000);c.setReadTimeout(20000);
+        c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+token);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","application/json");c.setRequestProperty("Prefer","return=minimal");
+        if(body!=null){c.setDoOutput(true);try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes(StandardCharsets.UTF_8));}}
+        int status=c.getResponseCode();InputStream in=status>=200&&status<300?c.getInputStream():c.getErrorStream();StringBuilder out=new StringBuilder();
+        if(in!=null)try(BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8))){String line;while((line=br.readLine())!=null)out.append(line);}
+        c.disconnect();if(status<200||status>=300)throw new Exception(out.length()>0?out.toString():"Request failed ("+status+")");
+        if(out.length()==0)return new JSONObject();try{return new JSONObject(out.toString());}catch(Exception ignored){return new JSONObject().put("_array",new JSONArray(out.toString()));}
+    }
+    private void loadStories(){
+        list.removeAllViews();TextView loading=label("Loading stories…",14,Color.LTGRAY,false);list.addView(loading);
+        io.execute(()->{try{
+            JSONObject response=api("/rest/v1/stories?select=id,user_id,author_name,body,created_at,is_hidden,story_likes(user_id),story_comments(id,user_id,author_name,body,created_at,is_hidden)&is_hidden=eq.false&order=created_at.desc&limit=50","GET",null);
+            JSONArray rows=response.optJSONArray("_array");if(rows==null)rows=new JSONArray();
+            JSONArray finalRows=rows;runOnUiThread(()->showStories(finalRows));
+        }catch(Exception e){runOnUiThread(()->{list.removeAllViews();list.addView(label("Could not load stories: "+e.getMessage(),13,Color.WHITE,false));});}});
+    }
+    private void showStories(JSONArray rows){
+        list.removeAllViews();if(rows.length()==0){list.addView(label("No stories yet. Be the first to publish one.",14,Color.LTGRAY,false));return;}
+        for(int i=0;i<rows.length();i++){JSONObject s=rows.optJSONObject(i);if(s==null)continue;
+            LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(14),dp(14),dp(14),dp(14));card.setBackgroundColor(PANEL);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(12);list.addView(card,cp);
+            TextView author=label(s.optString("author_name","Shine World Member"),15,GOLD,true);card.addView(author);
+            TextView body=label(s.optString("body",""),15,Color.WHITE,false);body.setPadding(0,dp(8),0,dp(8));card.addView(body);
+            TextView date=label(s.optString("created_at",""),10,Color.LTGRAY,false);card.addView(date);
+            JSONArray likes=s.optJSONArray("story_likes");boolean liked=false;int likeCount=likes==null?0:likes.length();
+            if(likes!=null)for(int j=0;j<likes.length();j++)if(userId.equals(likes.optJSONObject(j).optString("user_id")))liked=true;
+            final boolean wasLiked=liked;final String storyId=s.optString("id");
+            Button like=btn((liked?"♥ Liked":"♡ Like")+" · "+likeCount);like.setOnClickListener(v->toggleLike(storyId,wasLiked));card.addView(like);
+            JSONArray comments=s.optJSONArray("story_comments");int count=comments==null?0:comments.length();
+            Button comment=btn("Comments · "+count+"  /  Add comment");comment.setOnClickListener(v->commentStory(storyId));card.addView(comment);
+            if(comments!=null)for(int j=0;j<comments.length();j++){JSONObject c=comments.optJSONObject(j);if(c==null||c.optBoolean("is_hidden"))continue;TextView line=label(c.optString("author_name","Member")+": "+c.optString("body",""),12,Color.LTGRAY,false);line.setPadding(dp(6),dp(4),0,dp(4));card.addView(line);}
+        }
+    }
+    private void toggleLike(String storyId,boolean liked){
+        io.execute(()->{try{String path="/rest/v1/story_likes?story_id=eq."+URLEncoder.encode(storyId,"UTF-8")+"&user_id=eq."+URLEncoder.encode(userId,"UTF-8");
+            if(liked)api(path,"DELETE",null);else api("/rest/v1/story_likes","POST",new JSONObject().put("story_id",storyId).put("user_id",userId));
+            runOnUiThread(this::loadStories);
+        }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Like failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
+    }
+    private void composeStory(){
+        EditText input=new EditText(this);input.setHint("What would you like to share?");input.setMinLines(3);input.setGravity(Gravity.TOP);
+        new AlertDialog.Builder(this).setTitle("Publish a story").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Publish",(d,w)->{
+            String body=input.getText().toString().trim();if(body.isEmpty()){Toast.makeText(this,"Write something first.",Toast.LENGTH_SHORT).show();return;}
+            io.execute(()->{try{api("/rest/v1/stories","POST",new JSONObject().put("user_id",userId).put("author_name","Member").put("body",body));
+                runOnUiThread(()->{Toast.makeText(this,"Story published.",Toast.LENGTH_SHORT).show();loadStories();});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Publish failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
+        }).show();
+    }
+    private void commentStory(String storyId){
+        EditText input=new EditText(this);input.setHint("Write a comment");input.setMaxLines(4);
+        new AlertDialog.Builder(this).setTitle("Add comment").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Send",(d,w)->{
+            String body=input.getText().toString().trim();if(body.isEmpty())return;
+            io.execute(()->{try{api("/rest/v1/story_comments","POST",new JSONObject().put("story_id",storyId).put("parent_comment_id",JSONObject.NULL).put("user_id",userId).put("author_name","Member").put("body",body.substring(0,Math.min(500,body.length()))));
+                runOnUiThread(()->{Toast.makeText(this,"Comment added.",Toast.LENGTH_SHORT).show();loadStories();});
+            }catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Comment failed: "+e.getMessage(),Toast.LENGTH_LONG).show());}});
+        }).show();
+    }
+    @Override protected void onDestroy(){io.shutdown();super.onDestroy();}
+}
