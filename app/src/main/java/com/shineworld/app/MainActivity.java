@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
                     if (value != null && !value.equals("null") && !value.equals("\"\"")) {
                         try {
                             String raw = value;
-                            if (raw.startsWith("\"") && raw.endsWith("\"")) raw = org.json.JSONTokener.stringToValue(raw).toString();
+                            if (raw.startsWith("\"") && raw.endsWith("\"")) raw = new org.json.JSONTokener(raw).nextValue().toString();
                             JSONObject session = new JSONObject(raw);
                             MasterKey key = new MasterKey.Builder(MainActivity.this).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build();
                             android.content.SharedPreferences prefs = EncryptedSharedPreferences.create(MainActivity.this, "shine_secure_session", key,
