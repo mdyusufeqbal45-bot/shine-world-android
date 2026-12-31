@@ -62,9 +62,9 @@ public class StoryActivity extends Activity {
     private void loadStories(){
         list.removeAllViews();TextView loading=label("Loading stories…",14,Color.LTGRAY,false);list.addView(loading);
         io.execute(()->{try{
-            JSONObject response=api("/rest/v1/stories?select=id,user_id,author_name,body,created_at,is_hidden,story_likes(user_id),story_comments(id,user_id,author_name,body,created_at,is_hidden)&is_hidden=eq.false&order=created_at.desc&limit=50","GET",null);
+            JSONObject response=api("/rest/v1/stories?select=id,user_id,author_name,body,image_path,frame_style,premium_story,created_at,pinned_at,is_hidden,story_likes(user_id),story_comments(id,story_id,user_id,parent_comment_id,author_name,body,created_at,is_hidden,story_comment_likes(user_id))&order=pinned_at.desc.nullslast,created_at.desc&limit=50","GET",null);
             JSONArray rows=response.optJSONArray("_array");if(rows==null)rows=new JSONArray();
-            JSONArray finalRows=rows;runOnUiThread(()->showStories(finalRows));
+            JSONArray visible=new JSONArray();for(int i=0;i<rows.length();i++){JSONObject row=rows.optJSONObject(i);if(row!=null&&!row.optBoolean("is_hidden"))visible.put(row);}JSONArray finalRows=visible;runOnUiThread(()->showStories(finalRows));
         }catch(Exception e){runOnUiThread(()->{list.removeAllViews();list.addView(label("Could not load stories: "+e.getMessage(),13,Color.WHITE,false));});}});
     }
     private void showStories(JSONArray rows){
@@ -72,14 +72,14 @@ public class StoryActivity extends Activity {
         for(int i=0;i<rows.length();i++){JSONObject s=rows.optJSONObject(i);if(s==null)continue;
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(14),dp(14),dp(14),dp(14));card.setBackgroundColor(PANEL);
             LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(12);list.addView(card,cp);
-            TextView author=label(s.optString("author_name","Shine World Member"),15,GOLD,true);card.addView(author);
-            TextView body=label(s.optString("body",""),15,Color.WHITE,false);body.setPadding(0,dp(8),0,dp(8));card.addView(body);
+            if(!s.optString("pinned_at","").isEmpty()&&!s.isNull("pinned_at")){TextView pin=label("📌 PINNED STORY",11,GOLD,true);card.addView(pin);}\n            TextView author=label(s.optString("author_name","Shine World Member"),15,GOLD,true);card.addView(author);
+            TextView body=label(s.optString("body",""),15,Color.WHITE,false);body.setPadding(0,dp(8),0,dp(8));card.addView(body);\n            String imagePath=s.optString("image_path","");if(!imagePath.isEmpty()&&!s.isNull("image_path")){ImageView image=new ImageView(this);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);String imageUrl=BASE+"/storage/v1/object/public/shine-story-images/"+imagePath.replace(" ","%20");new Thread(()->{try{java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new URL(imageUrl).openConnection();conn.setConnectTimeout(10000);conn.setReadTimeout(15000);try(InputStream stream=conn.getInputStream()){android.graphics.Bitmap bitmap=android.graphics.BitmapFactory.decodeStream(stream);runOnUiThread(()->{if(bitmap!=null)image.setImageBitmap(bitmap);});}conn.disconnect();}catch(Exception ignored){} }).start();LinearLayout.LayoutParams imageParams=new LinearLayout.LayoutParams(-1,dp(240));imageParams.bottomMargin=dp(8);card.addView(image,imageParams);}
             TextView date=label(s.optString("created_at",""),10,Color.LTGRAY,false);card.addView(date);
             JSONArray likes=s.optJSONArray("story_likes");boolean liked=false;int likeCount=likes==null?0:likes.length();
             if(likes!=null)for(int j=0;j<likes.length();j++)if(userId.equals(likes.optJSONObject(j).optString("user_id")))liked=true;
             final boolean wasLiked=liked;final String storyId=s.optString("id");
             Button like=btn((liked?"♥ Liked":"♡ Like")+" · "+likeCount);like.setOnClickListener(v->toggleLike(storyId,wasLiked));card.addView(like);
-            JSONArray comments=s.optJSONArray("story_comments");int count=comments==null?0:comments.length();
+            JSONArray comments=s.optJSONArray("story_comments");JSONArray visibleComments=new JSONArray();if(comments!=null)for(int j=0;j<comments.length();j++){JSONObject item=comments.optJSONObject(j);if(item!=null&&!item.optBoolean("is_hidden"))visibleComments.put(item);}comments=visibleComments;int count=comments.length();
             Button comment=btn("Comments · "+count+"  /  Add comment");comment.setOnClickListener(v->commentStory(storyId));card.addView(comment);
             if(comments!=null)for(int j=0;j<comments.length();j++){JSONObject c=comments.optJSONObject(j);if(c==null||c.optBoolean("is_hidden"))continue;TextView line=label(c.optString("author_name","Member")+": "+c.optString("body",""),12,Color.LTGRAY,false);line.setPadding(dp(6),dp(4),0,dp(4));card.addView(line);}
         }
