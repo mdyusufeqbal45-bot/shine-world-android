@@ -89,10 +89,8 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
                 if ("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme)) {
-                    String host = uri.getHost();
-                    if (host != null && (host.equals("incognitoo.dpdns.org") || host.endsWith(".incognitoo.dpdns.org"))) return false;
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
-                    return true;
+                    // Keep website navigation, media links and external destinations inside this APK.
+                    return false;
                 }
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
                 return true;
