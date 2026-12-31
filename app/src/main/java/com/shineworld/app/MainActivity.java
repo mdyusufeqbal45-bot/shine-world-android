@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 import androidx.security.crypto.EncryptedSharedPreferences;
@@ -30,6 +31,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://incognitoo.dpdns.org/";
     private WebView web;
     private ProgressBar progress;
+    private SwipeRefreshLayout swipeRefresh;
     private android.webkit.ValueCallback<Uri[]> fileCallback;
     private static final int FILE_CHOOSER = 701;
     private static final int WEB_PERMISSION_REQUEST = 702;
@@ -73,7 +75,12 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(-1, dp(3));
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
         frame.addView(progress, bar);
-        setContentView(frame);
+        swipeRefresh = new SwipeRefreshLayout(this);
+        swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
+        swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && web.canScrollVertically(-1));
+        swipeRefresh.setOnRefreshListener(() -> { if (web != null) web.reload(); else swipeRefresh.setRefreshing(false); });
+        swipeRefresh.addView(frame, new SwipeRefreshLayout.LayoutParams(-1,-1));
+        setContentView(swipeRefresh);
 
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -100,9 +107,17 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) {}
                 return true;
             }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, android.webkit.WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame()) {
+                    if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                    progress.setVisibility(View.GONE);
+                }
+            }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
                 progress.setVisibility(View.GONE);
+                if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
                 view.evaluateJavascript("(function(){try{document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self'));const mo=new MutationObserver(()=>document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self')));mo.observe(document.documentElement,{childList:true,subtree:true});window.open=function(u){if(u)location.href=u;return window;};}catch(e){}})();", null);
                 if ("incognitoo.dpdns.org".equalsIgnoreCase(Uri.parse(url).getHost())) {
                     view.evaluateJavascript("(function(){try{if(!window.db||!db.auth)return;let savedStyle=null,savedClose=null,gateActive=false;const drawer=document.getElementById('memberDrawer'),close=document.getElementById('closeMember');function gate(){if(!drawer)return;if(!gateActive){savedStyle=drawer.getAttribute('style');savedClose=close?close.style.display:null;gateActive=true;}drawer.style.cssText+=';position:fixed!important;inset:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;transform:none!important;z-index:99999!important;overflow-y:auto!important;border-radius:0!important;';drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');if(close)close.style.display='none';document.body.style.overflow='hidden';}function release(){if(!drawer||!gateActive)return;if(savedStyle===null)drawer.removeAttribute('style');else drawer.setAttribute('style',savedStyle);drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');if(close&&savedClose!==null)close.style.display=savedClose;document.body.style.overflow='';savedStyle=null;savedClose=null;gateActive=false;}db.auth.getSession().then(({data})=>{if(data&&data.session)release();else gate();}).catch(gate);db.auth.onAuthStateChange((event,session)=>{if(session)release();else if(event==='SIGNED_OUT')gate();});}catch(e){console.log('Shine login gate',e);}})();", null);
