@@ -115,20 +115,28 @@ public class MainActivity extends Activity {
             }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
-                    boolean needsCamera = false, needsMic = false;
+                    String host = request.getOrigin() == null ? "" : request.getOrigin().getHost();
+                    if (!"incognitoo.dpdns.org".equalsIgnoreCase(host)) {
+                        request.deny();
+                        return;
+                    }
+                    boolean needsCamera = false, needsMic = false, unsupported = false;
                     for (String resource : request.getResources()) {
                         if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) needsCamera = true;
-                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) needsMic = true;
+                        else if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)) needsMic = true;
+                        else unsupported = true;
+                    }
+                    if (unsupported || (!needsCamera && !needsMic)) {
+                        request.deny();
+                        return;
                     }
                     boolean cameraOk = !needsCamera || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
                     boolean micOk = !needsMic || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
                     if (cameraOk && micOk) {
                         java.util.ArrayList<String> allowed = new java.util.ArrayList<>();
-                        for (String resource : request.getResources()) {
-                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource) && needsCamera) allowed.add(resource);
-                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource) && needsMic) allowed.add(resource);
-                        }
-                        if (!allowed.isEmpty()) request.grant(allowed.toArray(new String[0])); else request.deny();
+                        if (needsCamera) allowed.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                        if (needsMic) allowed.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                        request.grant(allowed.toArray(new String[0]));
                     } else {
                         if (pendingWebPermission != null) pendingWebPermission.deny();
                         pendingWebPermission = request;
