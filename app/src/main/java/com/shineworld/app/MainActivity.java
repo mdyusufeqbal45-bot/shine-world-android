@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
         Button notifications=button("Notifications"); notifications.setOnClickListener(v->startActivity(new android.content.Intent(this,NativeNotificationsActivity.class)));
         Button premium=button("Shine World Premium"); premium.setOnClickListener(v->startActivity(new android.content.Intent(this,NativePremiumActivity.class)));
         Button publicProfile=button("My Profile"); publicProfile.setOnClickListener(v->startActivity(new android.content.Intent(this,NativeProfileActivity.class)));
+        Button admin=button("Admin Panel"); admin.setOnClickListener(v->startActivity(new android.content.Intent(this,NativeAdminActivity.class)));
         TextView who=text(email.isEmpty()?"Signed in to your account":email,14,Color.LTGRAY,false); who.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.bottomMargin=dp(26);root.addView(who,wp);
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackgroundColor(PANEL);
