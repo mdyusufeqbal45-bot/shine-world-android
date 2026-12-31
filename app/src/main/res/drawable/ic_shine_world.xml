@@ -1,15 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#0D0F14"
-        android:pathData="M0,0h108v108h-108z" />
-    <path
-        android:fillColor="#E0B753"
-        android:pathData="M75,28c-6,-6 -14,-9 -24,-9 -16,0 -27,9 -27,22 0,12 8,18 25,22l10,2c7,2 10,4 10,8 0,5 -5,8 -13,8 -9,0 -17,-4 -23,-11l-12,13c8,10 20,15 35,15 18,0 30,-9 30,-24 0,-12 -8,-19 -25,-23l-10,-2c-7,-2 -10,-4 -10,-8 0,-4 4,-7 11,-7 7,0 13,2 18,7z" />
-    <path
-        android:fillColor="#FFF0BD"
-        android:pathData="M76,18l3,7 7,3 -7,3 -3,7 -3,-7 -7,-3 7,-3z" />
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#030303" android:pathData="M0,0h512v512h-512z"/>
+    <path android:fillColor="#080706" android:strokeColor="#D99A27" android:strokeWidth="5" android:pathData="M112,46h288c36,0 66,30 66,66v288c0,36 -30,66 -66,66h-288c-36,0 -66,-30 -66,-66v-288c0,-36 30,-66 66,-66z"/>
+    <path android:fillColor="#D99419" android:strokeColor="#6E3A04" android:strokeWidth="3" android:pathData="M256,86 L412,222 L352,222 L256,139 L160,222 L100,222 Z"/>
+    <path android:fillColor="#D99419" android:strokeColor="#6E3A04" android:strokeWidth="3" android:pathData="M256,426 L100,290 L160,290 L256,373 L352,290 L412,290 Z"/>
+    <path android:fillColor="#E6A52D" android:strokeColor="#80500D" android:strokeWidth="2" android:pathData="M70,256 L160,225 L190,249 L126,256 L190,263 L160,287 Z"/>
+    <path android:fillColor="#E6A52D" android:strokeColor="#80500D" android:strokeWidth="2" android:pathData="M442,256 L352,225 L322,249 L386,256 L322,263 L352,287 Z"/>
+    <path android:fillColor="#F5C34B" android:strokeColor="#704207" android:strokeWidth="5" android:pathData="M337,196 C318,172 286,164 248,164 C194,164 163,190 163,222 C163,250 186,265 238,274 L273,280 C294,284 305,291 305,303 C305,317 287,327 260,327 C232,327 209,317 190,300 L158,331 C183,356 218,369 260,369 C318,369 352,341 352,302 C352,269 328,251 278,242 L239,235 C217,231 207,225 207,215 C207,203 222,195 246,195 C272,195 291,203 307,217 Z"/>
 </vector>
