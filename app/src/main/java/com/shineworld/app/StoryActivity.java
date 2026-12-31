@@ -31,7 +31,7 @@ public class StoryActivity extends Activity {
         // Read the same encrypted session created by MainActivity.
         try {
             androidx.security.crypto.MasterKey mk = new androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build();
-            androidx.security.crypto.EncryptedSharedPreferences sp = androidx.security.crypto.EncryptedSharedPreferences.create(this,"shine_secure_session",mk,
+            android.content.SharedPreferences sp = androidx.security.crypto.EncryptedSharedPreferences.create(this,"shine_secure_session",mk,
                 androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
             token=sp.getString("access_token",""); userId=sp.getString("user_id","");
