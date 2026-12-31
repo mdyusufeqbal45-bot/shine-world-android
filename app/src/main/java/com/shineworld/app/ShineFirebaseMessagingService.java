@@ -57,12 +57,14 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         PendingIntent pending = PendingIntent.getActivity(this, 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, call ? CALL_CHANNEL : GENERAL_CHANNEL)
-            .setSmallIcon(R.drawable.ic_shine_world)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(pending)
-            .setAutoCancel(true)
+            .setAutoCancel(!call)
+            .setOngoing(call)
+            .setTimeoutAfter(call ? 60_000L : 0L)
             .setNumber(count)
             .setCategory(call ? NotificationCompat.CATEGORY_CALL : NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH);
