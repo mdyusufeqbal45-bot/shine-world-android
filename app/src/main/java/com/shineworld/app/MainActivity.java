@@ -179,6 +179,8 @@ public class MainActivity extends Activity {
     }
 
     private class AuthBridge {
+        @JavascriptInterface public boolean isNativeApp() { return true; }
+
         @JavascriptInterface public void onAuthChanged(String json) {
             try {
                 JSONObject s = new JSONObject(json);
