@@ -157,6 +157,7 @@ public class MainActivity extends Activity {
         TextView welcome=text("Welcome back",22,Color.WHITE,true); welcome.setGravity(Gravity.CENTER); root.addView(welcome);
         Button stories=button("Open Story Lounge"); stories.setOnClickListener(v->startActivity(new android.content.Intent(this,StoryActivity.class)));
         Button messages=button("Open Messages"); messages.setOnClickListener(v->startActivity(new android.content.Intent(this,NativeMessagesActivity.class)));
+        Button notifications=button("Notifications"); notifications.setOnClickListener(v->startActivity(new android.content.Intent(this,NativeNotificationsActivity.class)));
         TextView who=text(email.isEmpty()?"Signed in to your account":email,14,Color.LTGRAY,false); who.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams wp=new LinearLayout.LayoutParams(-1,-2);wp.bottomMargin=dp(26);root.addView(who,wp);
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(18),dp(18),dp(18),dp(18));card.setBackgroundColor(PANEL);
