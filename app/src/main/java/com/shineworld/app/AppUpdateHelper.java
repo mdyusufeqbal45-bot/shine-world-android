@@ -41,11 +41,9 @@ public final class AppUpdateHelper {
      if(activity.isFinishing()||activity.isDestroyed())return;
      new AlertDialog.Builder(activity)
       .setTitle("নতুন Shine World আপডেট পাওয়া গেছে")
-      .setMessage("বর্তমান ভার্সন: "+installed+"\nনতুন ভার্সন: "+latest+"\n\nএখনই আপডেট করবেন?")
+      .setMessage("বর্তমান ভার্সন: "+installed+" (Code "+installedCode+")\\nনতুন ভার্সন: "+latest+" (Code "+latestCode+")\\n\\nShine World ব্যবহার করতে হলে আগে নতুন ভার্সন ইনস্টল করতে হবে।")
       .setCancelable(false)
-      .setNegativeButton("পরে",(dialog,which)->{dialog.dismiss();continueIntoApp.run();})
-      .setPositiveButton("এখনই আপডেট",(dialog,which)->{continueIntoApp.run();downloadUpdate();})
-      .setOnCancelListener(dialog->continueIntoApp.run())
+      .setPositiveButton("এখনই আপডেট",(dialog,which)->downloadUpdate())
       .show();
     });
    }catch(Exception ignored){
