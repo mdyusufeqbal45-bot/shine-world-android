@@ -209,9 +209,11 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(HOME);
-        appUpdateHelper.checkForUpdateOnLaunch();
+        appUpdateHelper.checkForUpdateOnLaunch(() -> {
+            if (web == null || isFinishing()) return;
+            if (state != null) web.restoreState(state);
+            else web.loadUrl(HOME);
+        });
     }
 
     private class AuthBridge {
