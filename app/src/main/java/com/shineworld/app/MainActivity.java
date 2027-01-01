@@ -21,8 +21,6 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Button;
-import android.widget.PopupMenu;
-import android.view.Gravity;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
@@ -34,6 +32,10 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://incognitoo.dpdns.org/";
     private WebView web;
     private AppUpdateHelper appUpdateHelper;
+    private Button pageBackButton;
+    private boolean exitArmed = false;
+    private boolean returningHome = false;
+    private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
     private android.webkit.ValueCallback<Uri[]> fileCallback;
@@ -80,22 +82,27 @@ public class MainActivity extends Activity {
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
         frame.addView(progress, bar);
         appUpdateHelper = new AppUpdateHelper(this);
-        Button appMenu = new Button(this);
-        appMenu.setText("⋮");
-        appMenu.setTextSize(22);
-        appMenu.setTextColor(android.graphics.Color.WHITE);
-        appMenu.setAllCaps(false);
-        appMenu.setMinWidth(dp(44));
-        appMenu.setMinHeight(dp(44));
-        appMenu.setPadding(0, 0, 0, 0);
-        appMenu.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(18, 28, 48)));
-        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
-        menuParams.setMargins(0, dp(8), dp(8), 0);
-        frame.addView(appMenu, menuParams);
-        appMenu.setOnClickListener(v -> {
-            PopupMenu menu = new PopupMenu(MainActivity.this, appMenu);
-            menu.getMenu().add("App Update").setOnMenuItemClickListener(item -> { appUpdateHelper.checkForUpdate(); return true; });
-            menu.show();
+        pageBackButton = new Button(this);
+        pageBackButton.setText("‹  Back");
+        pageBackButton.setTextSize(14);
+        pageBackButton.setTextColor(android.graphics.Color.WHITE);
+        pageBackButton.setAllCaps(false);
+        pageBackButton.setMinWidth(dp(88));
+        pageBackButton.setMinHeight(dp(44));
+        pageBackButton.setPadding(dp(14), 0, dp(14), 0);
+        android.graphics.drawable.GradientDrawable backBg = new android.graphics.drawable.GradientDrawable();
+        backBg.setColor(android.graphics.Color.rgb(15, 25, 45));
+        backBg.setCornerRadius(dp(24));
+        backBg.setStroke(dp(1), android.graphics.Color.rgb(224, 183, 83));
+        pageBackButton.setBackground(backBg);
+        pageBackButton.setElevation(dp(8));
+        pageBackButton.setVisibility(View.GONE);
+        FrameLayout.LayoutParams backParams = new FrameLayout.LayoutParams(-2, dp(44), android.view.Gravity.BOTTOM | android.view.Gravity.START);
+        backParams.setMargins(dp(14), 0, 0, dp(22));
+        frame.addView(pageBackButton, backParams);
+        pageBackButton.setOnClickListener(v -> {
+            if (web != null && web.canGoBack()) web.goBack();
+            else if (web != null) web.loadUrl(HOME);
         });
         swipeRefresh = new SwipeRefreshLayout(this);
         swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
@@ -119,6 +126,11 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.addJavascriptInterface(new AuthBridge(), "ShineAndroid");
         web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                if (!returningHome) { exitArmed = false; handler.removeCallbacks(resetExitArm); }
+                if (pageBackButton != null && view.canGoBack() && !isHomeUrl(url)) pageBackButton.setVisibility(View.VISIBLE);
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String scheme = uri.getScheme();
@@ -139,6 +151,7 @@ public class MainActivity extends Activity {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
                 progress.setVisibility(View.GONE);
+                updatePageBackButton(url);
                 if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
                 view.evaluateJavascript("(function(){try{document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self'));const mo=new MutationObserver(()=>document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self')));mo.observe(document.documentElement,{childList:true,subtree:true});window.open=function(u){if(u)location.href=u;return window;};}catch(e){}})();", null);
                 if ("incognitoo.dpdns.org".equalsIgnoreCase(Uri.parse(url).getHost())) {
@@ -198,6 +211,7 @@ public class MainActivity extends Activity {
         });
         if (state != null) web.restoreState(state);
         else web.loadUrl(HOME);
+        appUpdateHelper.checkForUpdateOnLaunch();
     }
 
     private class AuthBridge {
@@ -235,6 +249,17 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean isHomeUrl(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            return "incognitoo.dpdns.org".equalsIgnoreCase(uri.getHost())
+                && (uri.getPath() == null || uri.getPath().isEmpty() || "/".equals(uri.getPath()));
+        } catch (Exception ignored) { return false; }
+    }
+    private void updatePageBackButton(String url) {
+        if (pageBackButton == null) return;
+        pageBackButton.setVisibility(web != null && web.canGoBack() && !isHomeUrl(url) ? View.VISIBLE : View.GONE);
+    }
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
     @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); handler.removeCallbacks(authSync); authSync.run(); } if (appUpdateHelper != null) appUpdateHelper.onResume(); }
     @Override protected void onPause() { handler.removeCallbacks(authSync); if (web != null) web.onPause(); super.onPause(); }
@@ -248,8 +273,35 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web == null) { super.onBackPressed(); return; }
+        String current = web.getUrl();
+        boolean atHome = current == null || isHomeUrl(current);
+        if (!atHome) {
+            returningHome = true;
+            web.loadUrl(HOME);
+            web.postDelayed(() -> returningHome = false, 1200);
+            if (pageBackButton != null) pageBackButton.setVisibility(View.GONE);
+            exitArmed = true;
+            handler.removeCallbacks(resetExitArm);
+            handler.postDelayed(resetExitArm, 2500);
+            return;
+        }
+        if (web.getScrollY() > 0) {
+            web.evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'});", null);
+            exitArmed = true;
+            handler.removeCallbacks(resetExitArm);
+            handler.postDelayed(resetExitArm, 2500);
+            return;
+        }
+        if (!exitArmed) {
+            exitArmed = true;
+            Toast.makeText(this, "আবার Back চাপলে Shine World বন্ধ হবে", Toast.LENGTH_SHORT).show();
+            handler.removeCallbacks(resetExitArm);
+            handler.postDelayed(resetExitArm, 2500);
+            return;
+        }
+        handler.removeCallbacks(resetExitArm);
+        super.onBackPressed();
     }
     @Override protected void onDestroy() {
         handler.removeCallbacks(authSync);
