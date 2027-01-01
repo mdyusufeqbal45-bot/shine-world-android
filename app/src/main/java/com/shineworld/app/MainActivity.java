@@ -1,6 +1,7 @@
 package com.shineworld.app;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.app.RemoteAction;
 import android.graphics.drawable.Icon;
 import android.Manifest;
