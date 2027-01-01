@@ -1,21 +1,15 @@
-# Shine World — Native Android App
-
-This project is being migrated from the previous WebView wrapper to a real Android application.
+# Shine World Android APK
 
 - Application ID: `com.shineworld.app`
-- App name: Shine World
-- Website/backend: https://incognitoo.dpdns.org/
-- Authentication: existing Shine World Supabase Auth project
-- UI: Android native views (no WebView)
+- Website: https://incognitoo.dpdns.org/
+- Main experience: Android WebView connected to the live Shine World website.
+- Push notifications and Android notification channels are handled by the native Android layer.
 
-## Current native milestone
+## Website feature updates
 
-- Native sign-in and account creation screens.
-- Existing Shine World email/password authentication.
-- Encrypted local storage for the Supabase access and refresh tokens.
-- Session restoration and native account/sign-out screens.
+Website features such as Story frames and sharing, the web notification panel, PWA/web-app icon, and other website UI are served from the live website. Once a website deployment is live, the APK's WebView receives those same website updates without copying the entire website source into this repository or rebuilding the APK.
 
-This is the foundation, not yet a full feature-parity release. Posts, stories, Messenger, calls, games, OmniStudio, Premium and Admin will be migrated as native modules in subsequent tested milestones. The app does not load the website inside a WebView.
+Native Android-specific items (launcher icon, Android notification channels/badges, permissions, navigation, and WebView behavior) remain maintained in this repository separately.
 
 ## Build
 
