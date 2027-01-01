@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private boolean exitArmed = false;
     private boolean returningHome = false;
     private static volatile boolean nativeCallActive = false;
+    private static volatile MainActivity currentActivity;
+    private static final int NATIVE_MIC_PERMISSION_REQUEST = 703;
+    private String pendingNativeCallCallback;
     private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
@@ -71,6 +74,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        currentActivity = this;
         getWindow().setStatusBarColor(android.graphics.Color.rgb(8,13,28));
         getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -207,8 +211,103 @@ public class MainActivity extends Activity {
         });
     }
 
+    private static void dispatchNativePeerState(String peerId, String state) {
+        MainActivity activity = currentActivity;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.web != null) activity.web.evaluateJavascript(
+                "window.__shineNativePeerState&&window.__shineNativePeerState(" + JSONObject.quote(peerId) + "," + JSONObject.quote(state) + ");", null);
+        });
+    }
+
+    private void deliverNativeResult(String callbackId, boolean ok, String value) {
+        if (web == null || callbackId == null) return;
+        String script = "window.__shineNativeCallResolve&&window.__shineNativeCallResolve("
+            + JSONObject.quote(callbackId) + "," + (ok ? "true" : "false") + "," + JSONObject.quote(value == null ? "" : value) + ");";
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(script, null); });
+    }
+
+    private void startNativeCallService(String callbackId) {
+        try {
+            nativeCallActive = true;
+            Intent intent = new Intent(this, NativeCallService.class);
+            intent.setAction(NativeCallService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+            waitForNativeEngine(callbackId, 0);
+        } catch (Exception e) {
+            nativeCallActive = false;
+            deliverNativeResult(callbackId, false, e.getMessage());
+        }
+    }
+
+    private void waitForNativeEngine(String callbackId, int attempt) {
+        NativeWebRtcEngine engine = NativeCallService.getEngine();
+        if (engine != null && NativeCallService.isEngineReady()) {
+            deliverNativeResult(callbackId, true, "ready");
+            return;
+        }
+        if (attempt >= 80) {
+            deliverNativeResult(callbackId, false, "Native audio engine initialization timed out.");
+            return;
+        }
+        handler.postDelayed(() -> waitForNativeEngine(callbackId, attempt + 1), 125);
+    }
+
     private class AuthBridge {
         @JavascriptInterface public boolean isNativeApp() { return true; }
+        @JavascriptInterface public void startNativeCall(String callbackId) {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    pendingNativeCallCallback = callbackId;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, NATIVE_MIC_PERMISSION_REQUEST);
+                } else startNativeCallService(callbackId);
+            });
+        }
+        @JavascriptInterface public void nativeCreatePeer(String peerId, String iceJson, String callbackId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine == null) { deliverNativeResult(callbackId, false, "Native audio engine is not running."); return; }
+            engine.createPeer(peerId, iceJson, new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { deliverNativeResult(callbackId, true, value); }
+                @Override public void error(String message) { deliverNativeResult(callbackId, false, message); }
+            });
+        }
+        @JavascriptInterface public void nativeCreateOffer(String peerId, String callbackId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine == null) { deliverNativeResult(callbackId, false, "Native audio engine is not running."); return; }
+            engine.createOffer(peerId, new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { deliverNativeResult(callbackId, true, value); }
+                @Override public void error(String message) { deliverNativeResult(callbackId, false, message); }
+            });
+        }
+        @JavascriptInterface public void nativeCreateAnswer(String peerId, String callbackId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine == null) { deliverNativeResult(callbackId, false, "Native audio engine is not running."); return; }
+            engine.createAnswer(peerId, new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { deliverNativeResult(callbackId, true, value); }
+                @Override public void error(String message) { deliverNativeResult(callbackId, false, message); }
+            });
+        }
+        @JavascriptInterface public void nativeSetRemoteDescription(String peerId, String descriptionJson, String callbackId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine == null) { deliverNativeResult(callbackId, false, "Native audio engine is not running."); return; }
+            engine.setRemoteDescription(peerId, descriptionJson, new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { deliverNativeResult(callbackId, true, value); }
+                @Override public void error(String message) { deliverNativeResult(callbackId, false, message); }
+            });
+        }
+        @JavascriptInterface public void nativeClosePeer(String peerId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine != null) engine.closePeer(peerId);
+        }
+        @JavascriptInterface public void nativeSetMicEnabled(boolean enabled) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine != null) engine.setMicEnabled(enabled);
+        }
+        @JavascriptInterface public void nativeEndCall() {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine != null) engine.closeAll();
+            callEnded();
+        }
         @JavascriptInterface public void callStarted() {
             nativeCallActive = true;
             runOnUiThread(() -> {
@@ -241,6 +340,14 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NATIVE_MIC_PERMISSION_REQUEST) {
+            String callback = pendingNativeCallCallback;
+            pendingNativeCallCallback = null;
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) startNativeCallService(callback);
+            else deliverNativeResult(callback, false, "Microphone permission is required for audio calls.");
+            return;
+        }
         if (requestCode == WEB_PERMISSION_REQUEST && pendingWebPermission != null) {
             boolean ok = true;
             for (int result : grantResults) if (result != PackageManager.PERMISSION_GRANTED) ok = false;
@@ -316,6 +423,7 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
     @Override protected void onDestroy() {
+        if (currentActivity == this) currentActivity = null;
         handler.removeCallbacks(authSync);
         if (appUpdateHelper != null) appUpdateHelper.destroy();
         if (web != null) { web.removeJavascriptInterface("ShineAndroid"); web.destroy(); web = null; }
