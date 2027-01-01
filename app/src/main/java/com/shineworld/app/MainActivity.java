@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private static final int NATIVE_MIC_PERMISSION_REQUEST = 703;
     private String pendingNativeCallCallback;
     private String pendingIncomingCallId;
+    private String pendingIncomingCallerId;
+    private boolean pendingIncomingCallDecline;
     private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
@@ -80,20 +82,28 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         pendingIncomingCallId = intent == null ? null : intent.getStringExtra("call_id");
+        pendingIncomingCallerId = intent == null ? null : intent.getStringExtra("caller_id");
+        pendingIncomingCallDecline = intent != null && intent.getBooleanExtra("decline_incoming_call", false);
         dispatchPendingIncomingCall(0);
     }
 
     private void dispatchPendingIncomingCall(int attempt) {
         String callId = pendingIncomingCallId;
         if (callId == null || callId.isEmpty() || web == null) return;
-        web.evaluateJavascript("(typeof window.shineAutoAcceptIncomingCall === 'function')", value -> {
+        String function = pendingIncomingCallDecline ? "shineDeclineIncomingCall" : "shineAutoAcceptIncomingCall";
+        web.evaluateJavascript("(typeof window." + function + " === 'function')", value -> {
             if (!"true".equals(value)) {
                 if (attempt < 40) handler.postDelayed(() -> dispatchPendingIncomingCall(attempt + 1), 500);
                 return;
             }
             String id = JSONObject.quote(callId);
-            web.evaluateJavascript("window.shineAutoAcceptIncomingCall(" + id + ");", null);
+            if (pendingIncomingCallDecline) {
+                String caller = JSONObject.quote(pendingIncomingCallerId == null ? "" : pendingIncomingCallerId);
+                web.evaluateJavascript("window.shineDeclineIncomingCall(" + id + "," + caller + ");", null);
+            } else web.evaluateJavascript("window.shineAutoAcceptIncomingCall(" + id + ");", null);
             pendingIncomingCallId = null;
+            pendingIncomingCallerId = null;
+            pendingIncomingCallDecline = false;
         });
     }
 
@@ -101,6 +111,8 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         currentActivity = this;
         pendingIncomingCallId = getIntent() == null ? null : getIntent().getStringExtra("call_id");
+        pendingIncomingCallerId = getIntent() == null ? null : getIntent().getStringExtra("caller_id");
+        pendingIncomingCallDecline = getIntent() != null && getIntent().getBooleanExtra("decline_incoming_call", false);
         getWindow().setStatusBarColor(android.graphics.Color.rgb(8,13,28));
         getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
         getWindow().getDecorView().setSystemUiVisibility(0);
