@@ -31,9 +31,10 @@ public final class AppUpdateHelper {
    JSONObject response=getJson(API+"?mode=release"),release=response.optJSONObject("release");
    if(release==null){activity.runOnUiThread(()->Toast.makeText(activity,"No app update is published yet.",Toast.LENGTH_LONG).show());return;}
    String latest=release.optString("version","");
-   if(compareVersions(latest,BuildConfig.VERSION_NAME)<=0){activity.runOnUiThread(()->Toast.makeText(activity,"You are using the latest version ("+BuildConfig.VERSION_NAME+").",Toast.LENGTH_LONG).show());return;}
+   String installed=getInstalledVersionName();
+   if(compareVersions(latest,installed)<=0){activity.runOnUiThread(()->Toast.makeText(activity,"You are using the latest version ("+installed+").",Toast.LENGTH_LONG).show());return;}
    activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Shine World update available")
-    .setMessage("Installed version: "+BuildConfig.VERSION_NAME+"\nNew version: "+latest+"\n\nDownload and install the update now?")
+    .setMessage("Installed version: "+installed+"\nNew version: "+latest+"\n\nDownload and install the update now?")
     .setNegativeButton("Later",null).setPositiveButton("Update",(d,w)->downloadUpdate()).show());
   }catch(Exception e){activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Update check failed")
    .setMessage(e.getMessage()==null?"Could not check for updates.":e.getMessage()).setPositiveButton("OK",null).show());}}).start();
@@ -64,6 +65,7 @@ public final class AppUpdateHelper {
    return new JSONObject(body.toString());
   }finally{c.disconnect();}
  }
+ private String getInstalledVersionName(){try{return activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception e){return "0";}}
  private static int compareVersions(String left,String right){
   String[] a=left.split("[^0-9]+"),b=right.split("[^0-9]+");int count=Math.max(a.length,b.length);
   for(int i=0;i<count;i++){long x=i<a.length&&!a[i].isEmpty()?parse(a[i]):0,y=i<b.length&&!b[i].isEmpty()?parse(b[i]):0;if(x!=y)return Long.compare(x,y);}
