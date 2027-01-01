@@ -34,6 +34,7 @@ public class NativeCallService extends Service {
         if (engine == null) {
             engine = new NativeWebRtcEngine(getApplicationContext(), (peerId, state) -> {
                 Log.i("ShineWorldWebRTC", peerId + " state=" + state);
+                MainActivity.dispatchNativePeerState(peerId, state);
             });
             engine.initialize(new NativeWebRtcEngine.Callback() {
                 @Override public void success(String value) { engineReady = true; Log.i("ShineWorldWebRTC", "Native audio engine ready"); }
