@@ -1,6 +1,8 @@
 package com.shineworld.app;
 
 import android.app.Activity;
+import android.app.RemoteAction;
+import android.graphics.drawable.Icon;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.webkit.PermissionRequest;
@@ -244,6 +246,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    static void dispatchNativeMuteState(boolean muted) {
+        MainActivity activity = currentActivity;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.web != null) activity.web.evaluateJavascript(
+                "window.shineSetNativeMuteFromSystem&&window.shineSetNativeMuteFromSystem(" + muted + ");", null);
+        });
+    }
+
     static void dispatchNativePeerState(String peerId, String state) {
         MainActivity activity = currentActivity;
         if (activity == null) return;
@@ -408,10 +419,32 @@ public class MainActivity extends Activity {
     @Override protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         if (nativeCallActive && Build.VERSION.SDK_INT >= 26 && !isInPictureInPictureMode()) {
-            try { enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(9, 16)).build()); }
-            catch (Exception ignored) {}
+            try {
+                android.app.PictureInPictureParams.Builder builder = new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16, 9));
+                if (Build.VERSION.SDK_INT >= 26) builder.setActions(buildCallPipActions());
+                enterPictureInPictureMode(builder.build());
+            } catch (Exception ignored) {}
         }
     }
+    private java.util.List<RemoteAction> buildCallPipActions() {
+        Intent mute = new Intent(this, NativeCallService.class);
+        mute.setAction(NativeCallService.ACTION_TOGGLE_MUTE);
+        PendingIntent mutePending = PendingIntent.getService(this, 8201, mute,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent end = new Intent(this, NativeCallService.class);
+        end.setAction(NativeCallService.ACTION_END_NOTIFICATION);
+        PendingIntent endPending = PendingIntent.getService(this, 8202, end,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        RemoteAction muteAction = new RemoteAction(
+            Icon.createWithResource(this, android.R.drawable.ic_lock_silent_mode),
+            "Mute microphone", "Mute or unmute the call microphone", mutePending);
+        RemoteAction endAction = new RemoteAction(
+            Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel),
+            "End call", "End the active Shine World call", endPending);
+        return java.util.Arrays.asList(muteAction, endAction);
+    }
+
     @Override protected void onPause() { handler.removeCallbacks(authSync); if (web != null && !nativeCallActive) web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { if (web != null) web.saveState(out); super.onSaveInstanceState(out); }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
