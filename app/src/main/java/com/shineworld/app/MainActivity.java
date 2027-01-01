@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private AppUpdateHelper appUpdateHelper;
     private boolean exitArmed = false;
     private boolean returningHome = false;
+    private static volatile boolean nativeCallActive = false;
     private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
@@ -207,6 +208,20 @@ public class MainActivity extends Activity {
 
     private class AuthBridge {
         @JavascriptInterface public boolean isNativeApp() { return true; }
+        @JavascriptInterface public void callStarted() {
+            nativeCallActive = true;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(MainActivity.this, NativeCallService.class);
+                    intent.setAction(NativeCallService.ACTION_START);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+                } catch (Exception e) { android.util.Log.e("ShineWorldCall", "Could not start call service", e); }
+            });
+        }
+        @JavascriptInterface public void callEnded() {
+            nativeCallActive = false;
+            runOnUiThread(() -> { try { stopService(new Intent(MainActivity.this, NativeCallService.class)); } catch (Exception ignored) {} });
+        }
 
         @JavascriptInterface public void onAuthChanged(String json) {
             try {
@@ -249,7 +264,14 @@ public class MainActivity extends Activity {
     }
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
     @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); handler.removeCallbacks(authSync); authSync.run(); } if (appUpdateHelper != null) appUpdateHelper.onResume(); }
-    @Override protected void onPause() { handler.removeCallbacks(authSync); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (nativeCallActive && Build.VERSION.SDK_INT >= 26 && !isInPictureInPictureMode()) {
+            try { enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(9, 16)).build()); }
+            catch (Exception ignored) {}
+        }
+    }
+    @Override protected void onPause() { handler.removeCallbacks(authSync); if (web != null && !nativeCallActive) web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { if (web != null) web.saveState(out); super.onSaveInstanceState(out); }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
