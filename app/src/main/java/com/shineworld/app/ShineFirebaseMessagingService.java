@@ -4,6 +4,7 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.media.RingtoneManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -21,7 +22,7 @@ import org.json.JSONArray;
 
 public class ShineFirebaseMessagingService extends FirebaseMessagingService {
     static final String GENERAL_CHANNEL = "shine_world_updates";
-    static final String CALL_CHANNEL = "shine_world_calls";
+    static final String CALL_CHANNEL = "shine_world_calls_v2";
 
     static void createChannels(Context context) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -31,6 +32,7 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         general.setShowBadge(true);
         NotificationChannel calls = new NotificationChannel(CALL_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
         calls.setDescription("Incoming Shine World audio calls");
+        calls.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         calls.setShowBadge(true);
         calls.enableVibration(true);
         calls.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
@@ -52,7 +54,8 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         if (title == null) title = "Shine World";
         if (body == null) body = "You have a new notification.";
         boolean call = "call".equalsIgnoreCase(message.getData().get("type"));
-        int count = unreadCount();
+        int count = 1;
+        try { count = Math.max(1, Integer.parseInt(message.getData().getOrDefault("badge_count", "1"))); } catch (Exception ignored) {}
         createChannels(this);
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
