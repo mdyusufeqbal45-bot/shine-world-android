@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private static volatile MainActivity currentActivity;
     private static final int NATIVE_MIC_PERMISSION_REQUEST = 703;
     private String pendingNativeCallCallback;
+    private String pendingIncomingCallId;
     private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
@@ -75,22 +76,28 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String callId = intent == null ? null : intent.getStringExtra("call_id");
-        if (callId != null && !callId.isEmpty()) {
+        pendingIncomingCallId = intent == null ? null : intent.getStringExtra("call_id");
+        dispatchPendingIncomingCall(0);
+    }
+
+    private void dispatchPendingIncomingCall(int attempt) {
+        String callId = pendingIncomingCallId;
+        if (callId == null || callId.isEmpty() || web == null) return;
+        web.evaluateJavascript("(typeof window.shineAutoAcceptIncomingCall === 'function')", value -> {
+            if (!"true".equals(value)) {
+                if (attempt < 40) handler.postDelayed(() -> dispatchPendingIncomingCall(attempt + 1), 500);
+                return;
+            }
             String id = JSONObject.quote(callId);
-            Runnable dispatch = new Runnable() {
-                @Override public void run() {
-                    if (web == null) return;
-                    web.evaluateJavascript("(function(){if(window.shineAutoAcceptIncomingCall)window.shineAutoAcceptIncomingCall(" + id + ");else setTimeout(arguments.callee,500);})()", null);
-                }
-            };
-            handler.postDelayed(dispatch, 500);
-        }
+            web.evaluateJavascript("window.shineAutoAcceptIncomingCall(" + id + ");", null);
+            pendingIncomingCallId = null;
+        });
     }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         currentActivity = this;
+        pendingIncomingCallId = getIntent() == null ? null : getIntent().getStringExtra("call_id");
         getWindow().setStatusBarColor(android.graphics.Color.rgb(8,13,28));
         getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
         getWindow().getDecorView().setSystemUiVisibility(0);
@@ -170,6 +177,7 @@ public class MainActivity extends Activity {
                 }
                 handler.removeCallbacks(authSync);
                 authSync.run();
+                dispatchPendingIncomingCall(0);
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
