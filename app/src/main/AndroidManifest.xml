@@ -11,8 +11,8 @@
     <application
         android:name=".ShineApplication"
         android:allowBackup="false"
-        android:icon="@drawable/ic_shine_world_exact"
-        android:roundIcon="@drawable/ic_shine_world_exact"
+        android:icon="@drawable/ic_shine_world"
+        android:roundIcon="@drawable/ic_shine_world"
         android:label="Shine World"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
