@@ -28,8 +28,10 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         NotificationChannel general = new NotificationChannel(GENERAL_CHANNEL, "Shine World notifications", NotificationManager.IMPORTANCE_HIGH);
         general.setDescription("Messages, stories and account notifications");
+        general.setShowBadge(true);
         NotificationChannel calls = new NotificationChannel(CALL_CHANNEL, "Incoming calls", NotificationManager.IMPORTANCE_HIGH);
         calls.setDescription("Incoming Shine World audio calls");
+        calls.setShowBadge(true);
         calls.enableVibration(true);
         calls.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         manager.createNotificationChannel(general);
