@@ -16,10 +16,12 @@ public class NativeCallService extends Service {
     public static final String ACTION_START = "com.shineworld.app.CALL_START";
     public static final String ACTION_STOP = "com.shineworld.app.CALL_STOP";
     public static final String ACTION_END_NOTIFICATION = "com.shineworld.app.CALL_END_NOTIFICATION";
+    public static final String ACTION_TOGGLE_MUTE = "com.shineworld.app.CALL_TOGGLE_MUTE";
     private static final String CHANNEL = "shine_world_active_call";
     private static final int NOTIFICATION_ID = 8105;
     private static volatile NativeWebRtcEngine engine;
     private static volatile boolean engineReady;
+    private static volatile boolean microphoneMuted;
 
     public static NativeWebRtcEngine getEngine() { return engine; }
     public static boolean isEngineReady() { return engineReady; }
@@ -46,6 +48,15 @@ public class NativeCallService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
+        if (ACTION_TOGGLE_MUTE.equals(action)) {
+            microphoneMuted = !microphoneMuted;
+            NativeWebRtcEngine current = engine;
+            if (current != null) current.setMicEnabled(!microphoneMuted);
+            MainActivity.dispatchNativeMuteState(microphoneMuted);
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            manager.notify(NOTIFICATION_ID, buildNotification());
+            return START_STICKY;
+        }
         if (ACTION_END_NOTIFICATION.equals(action)) {
             MainActivity.dispatchNativeEndFromNotification();
             NativeWebRtcEngine current = engine;
@@ -59,27 +70,36 @@ public class NativeCallService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        Notification notification = buildNotification();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+        else startForeground(NOTIFICATION_ID, notification);
+        return START_STICKY;
+    }
+
+    private Notification buildNotification() {
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pending = PendingIntent.getActivity(this, 8105, open,
+            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        Intent mute = new Intent(this, NativeCallService.class);
+        mute.setAction(ACTION_TOGGLE_MUTE);
+        PendingIntent mutePending = PendingIntent.getService(this, 8107, mute,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         Intent end = new Intent(this, NativeCallService.class);
         end.setAction(ACTION_END_NOTIFICATION);
         PendingIntent endPending = PendingIntent.getService(this, 8106, end,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL)
+        return new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Shine World call is active")
-            .setContentText("Tap to return to your call")
+            .setContentText(microphoneMuted ? "Microphone muted" : "Tap to return to your call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(pending)
+            .addAction(android.R.drawable.ic_lock_silent_mode, microphoneMuted ? "Unmute" : "Mute", mutePending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "End call", endPending)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-        else startForeground(NOTIFICATION_ID, notification);
-        return START_STICKY;
     }
 
     @Override public void onDestroy() {
