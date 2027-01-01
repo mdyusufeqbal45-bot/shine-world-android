@@ -84,10 +84,16 @@ public class IncomingCallActivity extends Activity {
         answer.setOnClickListener(v -> openCallScreen());
 
         Button dismiss = new Button(this);
-        dismiss.setText("Dismiss");
+        dismiss.setText("Decline call");
         dismiss.setAllCaps(false);
         dismiss.setOnClickListener(v -> {
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(8104);
+            Intent decline = new Intent(this, MainActivity.class);
+            decline.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            decline.putExtra("decline_incoming_call", true);
+            decline.putExtra("call_id", callId);
+            decline.putExtra("caller_id", callerId);
+            startActivity(decline);
             finish();
         });
 
