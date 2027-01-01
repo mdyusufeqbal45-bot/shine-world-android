@@ -25,19 +25,29 @@ public final class AppUpdateHelper {
   else activity.registerReceiver(downloadReceiver,filter);
   receiverRegistered=true;
  }
- public void checkForUpdate(){
-  Toast.makeText(activity,"Checking for Shine World updates…",Toast.LENGTH_SHORT).show();
-  new Thread(()->{try{
-   JSONObject response=getJson(API+"?mode=release"),release=response.optJSONObject("release");
-   if(release==null){activity.runOnUiThread(()->Toast.makeText(activity,"No app update is published yet.",Toast.LENGTH_LONG).show());return;}
-   String latest=release.optString("version","");
-   String installed=getInstalledVersionName();
-   if(compareVersions(latest,installed)<=0){activity.runOnUiThread(()->Toast.makeText(activity,"You are using the latest version ("+installed+").",Toast.LENGTH_LONG).show());return;}
-   activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Shine World update available")
-    .setMessage("Installed version: "+installed+"\nNew version: "+latest+"\n\nDownload and install the update now?")
-    .setNegativeButton("Later",null).setPositiveButton("Update",(d,w)->downloadUpdate()).show());
-  }catch(Exception e){activity.runOnUiThread(()->new AlertDialog.Builder(activity).setTitle("Update check failed")
-   .setMessage(e.getMessage()==null?"Could not check for updates.":e.getMessage()).setPositiveButton("OK",null).show());}}).start();
+ public void checkForUpdateOnLaunch(){
+  new Thread(()->{
+   try{
+    JSONObject response=getJson(API+"?mode=release");
+    JSONObject release=response.optJSONObject("release");
+    if(release==null)return;
+    String latest=release.optString("version","");
+    String installed=getInstalledVersionName();
+    if(latest.isEmpty()||compareVersions(latest,installed)<=0)return;
+    activity.runOnUiThread(()->{
+     if(activity.isFinishing()||activity.isDestroyed())return;
+     new AlertDialog.Builder(activity)
+      .setTitle("নতুন Shine World আপডেট পাওয়া গেছে")
+      .setMessage("বর্তমান ভার্সন: "+installed+"\nনতুন ভার্সন: "+latest+"\n\nএখনই আপডেট করবেন?")
+      .setCancelable(false)
+      .setNegativeButton("পরে",(dialog,which)->dialog.dismiss())
+      .setPositiveButton("এখনই আপডেট",(dialog,which)->downloadUpdate())
+      .show();
+    });
+   }catch(Exception ignored){
+    // Keep the app usable when the release service is temporarily unavailable.
+   }
+  }).start();
  }
  private void downloadUpdate(){
   new Thread(()->{try{
