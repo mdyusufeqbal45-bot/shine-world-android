@@ -7,6 +7,22 @@ android {
     namespace 'com.shineworld.app'
     compileSdk 35
 
+    buildTypes {
+        debug {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Compress native libraries inside the universal APK to reduce download size.
+            // Android extracts them at install time; all four ABIs remain included.
+            useLegacyPackaging true
+        }
+    }
+
     defaultConfig {
         applicationId 'com.shineworld.app'
         minSdk 23
