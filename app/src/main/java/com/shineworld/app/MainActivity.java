@@ -250,7 +250,12 @@ public class MainActivity extends Activity {
         });
     }
 
+    static void clearNativeCallActive() {
+        nativeCallActive = false;
+    }
+
     static void dispatchNativeEndFromNotification() {
+        nativeCallActive = false;
         MainActivity activity = currentActivity;
         if (activity == null) return;
         activity.runOnUiThread(() -> {
