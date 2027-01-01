@@ -20,6 +20,9 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.Button;
+import android.widget.PopupMenu;
+import android.view.Gravity;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
@@ -30,6 +33,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "https://incognitoo.dpdns.org/";
     private WebView web;
+    private AppUpdateHelper appUpdateHelper;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
     private android.webkit.ValueCallback<Uri[]> fileCallback;
@@ -75,6 +79,24 @@ public class MainActivity extends Activity {
         FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(-1, dp(3));
         frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
         frame.addView(progress, bar);
+        appUpdateHelper = new AppUpdateHelper(this);
+        Button appMenu = new Button(this);
+        appMenu.setText("⋮");
+        appMenu.setTextSize(22);
+        appMenu.setTextColor(android.graphics.Color.WHITE);
+        appMenu.setAllCaps(false);
+        appMenu.setMinWidth(dp(44));
+        appMenu.setMinHeight(dp(44));
+        appMenu.setPadding(0, 0, 0, 0);
+        appMenu.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(18, 28, 48)));
+        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
+        menuParams.setMargins(0, dp(8), dp(8), 0);
+        frame.addView(appMenu, menuParams);
+        appMenu.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(MainActivity.this, appMenu);
+            menu.getMenu().add("App Update").setOnMenuItemClickListener(item -> { appUpdateHelper.checkForUpdate(); return true; });
+            menu.show();
+        });
         swipeRefresh = new SwipeRefreshLayout(this);
         swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
         swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && web.canScrollVertically(-1));
@@ -214,7 +236,7 @@ public class MainActivity extends Activity {
     }
 
     private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
-    @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); handler.removeCallbacks(authSync); authSync.run(); } }
+    @Override protected void onResume() { super.onResume(); if (web != null) { web.onResume(); handler.removeCallbacks(authSync); authSync.run(); } if (appUpdateHelper != null) appUpdateHelper.onResume(); }
     @Override protected void onPause() { handler.removeCallbacks(authSync); if (web != null) web.onPause(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) { if (web != null) web.saveState(out); super.onSaveInstanceState(out); }
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -231,6 +253,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         handler.removeCallbacks(authSync);
+        if (appUpdateHelper != null) appUpdateHelper.destroy();
         if (web != null) { web.removeJavascriptInterface("ShineAndroid"); web.destroy(); web = null; }
         super.onDestroy();
     }
