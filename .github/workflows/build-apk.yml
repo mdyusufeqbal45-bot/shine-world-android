@@ -27,6 +27,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restore persistent APK signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: shine-world-android-debug-keystore-v1
+
+      - name: Create signing key on first build
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Shine World Android,O=Shine World,C=BD"
+          fi
+
       - name: Build APK
         run: gradle --no-daemon assembleDebug
 
