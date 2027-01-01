@@ -235,7 +235,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private static void dispatchNativePeerState(String peerId, String state) {
+    static void dispatchNativePeerState(String peerId, String state) {
         MainActivity activity = currentActivity;
         if (activity == null) return;
         activity.runOnUiThread(() -> {
