@@ -8,22 +8,37 @@ import android.app.Service;
 import android.content.Intent;
 import android.os.Build;
 import android.os.IBinder;
+import android.util.Log;
 import androidx.core.app.NotificationCompat;
 
-/** Keeps the app process eligible for an active WebView call while the UI is backgrounded. */
+/** Foreground owner of native WebRTC audio resources for an active call. */
 public class NativeCallService extends Service {
     public static final String ACTION_START = "com.shineworld.app.CALL_START";
     public static final String ACTION_STOP = "com.shineworld.app.CALL_STOP";
     private static final String CHANNEL = "shine_world_active_call";
     private static final int NOTIFICATION_ID = 8105;
+    private static volatile NativeWebRtcEngine engine;
+    private static volatile boolean engineReady;
+
+    public static NativeWebRtcEngine getEngine() { return engine; }
+    public static boolean isEngineReady() { return engineReady; }
 
     @Override public void onCreate() {
         super.onCreate();
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel channel = new NotificationChannel(CHANNEL, "Active calls", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Keeps an active Shine World audio call running");
+            channel.setDescription("Keeps an active Shine World native audio call running");
             channel.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        }
+        if (engine == null) {
+            engine = new NativeWebRtcEngine(getApplicationContext(), (peerId, state) -> {
+                Log.i("ShineWorldWebRTC", peerId + " state=" + state);
+            });
+            engine.initialize(new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { engineReady = true; Log.i("ShineWorldWebRTC", "Native audio engine ready"); }
+                @Override public void error(String message) { engineReady = false; Log.e("ShineWorldWebRTC", message); }
+            });
         }
     }
 
@@ -49,10 +64,14 @@ public class NativeCallService extends Service {
             .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         else startForeground(NOTIFICATION_ID, notification);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override public void onDestroy() {
+        engineReady = false;
+        NativeWebRtcEngine current = engine;
+        engine = null;
+        if (current != null) current.shutdown();
         super.onDestroy();
     }
 
