@@ -344,6 +344,14 @@ public class MainActivity extends Activity {
             NativeWebRtcEngine engine = NativeCallService.getEngine();
             if (engine != null) engine.closePeer(peerId);
         }
+        @JavascriptInterface public void nativeGetAudioLevel(String peerId, String callbackId) {
+            NativeWebRtcEngine engine = NativeCallService.getEngine();
+            if (engine == null) { deliverNativeResult(callbackId, false, "Native audio engine is not running."); return; }
+            engine.getAudioLevel(peerId, new NativeWebRtcEngine.Callback() {
+                @Override public void success(String value) { deliverNativeResult(callbackId, true, value); }
+                @Override public void error(String message) { deliverNativeResult(callbackId, false, message); }
+            });
+        }
         @JavascriptInterface public void nativeSetMicEnabled(boolean enabled) {
             NativeWebRtcEngine engine = NativeCallService.getEngine();
             if (engine != null) engine.setMicEnabled(enabled);
