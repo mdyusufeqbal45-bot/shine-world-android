@@ -235,6 +235,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    static void dispatchNativeEndFromNotification() {
+        MainActivity activity = currentActivity;
+        if (activity == null) return;
+        activity.runOnUiThread(() -> {
+            if (activity.web != null) activity.web.evaluateJavascript(
+                "window.shineEndActiveCallFromPip&&window.shineEndActiveCallFromPip();", null);
+        });
+    }
+
     static void dispatchNativePeerState(String peerId, String state) {
         MainActivity activity = currentActivity;
         if (activity == null) return;
