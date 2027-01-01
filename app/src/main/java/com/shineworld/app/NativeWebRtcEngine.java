@@ -16,6 +16,8 @@ import org.webrtc.PeerConnectionFactory;
 import org.webrtc.RtpReceiver;
 import org.webrtc.SdpObserver;
 import org.webrtc.SessionDescription;
+import org.webrtc.StatsObserver;
+import org.webrtc.StatsReport;
 import org.webrtc.SurfaceTextureHelper;
 import org.webrtc.VideoTrack;
 import java.util.Collections;
@@ -178,6 +180,39 @@ public final class NativeWebRtcEngine {
                     @Override public void onCreateFailure(String error) { fail(callback, error); }
                     @Override public void onSetFailure(String error) { fail(callback, error); }
                 }, description);
+            } catch (Exception e) { fail(callback, message(e)); }
+        });
+    }
+
+    public void getAudioLevel(String peerId, Callback callback) {
+        serial.execute(() -> {
+            try {
+                PeerConnection pc = requirePeer(peerId);
+                boolean requested = pc.getStats(new StatsObserver() {
+                    @Override public void onComplete(StatsReport[] reports) {
+                        double level = 0.0;
+                        if (reports != null) for (StatsReport report : reports) {
+                            if (!"ssrc".equals(report.type) && !"inbound-rtp".equals(report.type)) continue;
+                            if (report.values == null) continue;
+                            for (StatsReport.Value value : report.values) {
+                                if (value == null || value.name == null || value.value == null) continue;
+                                try {
+                                    if ("audioLevel".equalsIgnoreCase(value.name)) {
+                                        level = Math.max(level, Double.parseDouble(value.value));
+                                    } else if ("googAudioOutputLevel".equalsIgnoreCase(value.name)) {
+                                        level = Math.max(level, Math.min(1.0, Double.parseDouble(value.value) / 32768.0));
+                                    }
+                                } catch (NumberFormatException ignored) {}
+                            }
+                        }
+                        try {
+                            JSONObject result = new JSONObject();
+                            result.put("audioLevel", level);
+                            main.post(() -> callback.success(result.toString()));
+                        } catch (Exception ex) { fail(callback, message(ex)); }
+                    }
+                }, null);
+                if (!requested) fail(callback, "Native WebRTC audio statistics are unavailable.");
             } catch (Exception e) { fail(callback, message(e)); }
         });
     }
