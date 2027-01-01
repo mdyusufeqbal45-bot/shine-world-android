@@ -62,6 +62,10 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         open.putExtra("call_title", title);
         open.putExtra("call_body", body);
         open.putExtra("is_incoming_call", call);
+        for (String key : new String[]{"call_id", "caller_id", "call_type", "caller_name"}) {
+            String value = message.getData().get(key);
+            if (value != null) open.putExtra(key, value);
+        }
         PendingIntent content = PendingIntent.getActivity(this, call ? INCOMING_CALL_ID : 0, open,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
 
