@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat;
 public class NativeCallService extends Service {
     public static final String ACTION_START = "com.shineworld.app.CALL_START";
     public static final String ACTION_STOP = "com.shineworld.app.CALL_STOP";
+    public static final String ACTION_END_NOTIFICATION = "com.shineworld.app.CALL_END_NOTIFICATION";
     private static final String CHANNEL = "shine_world_active_call";
     private static final int NOTIFICATION_ID = 8105;
     private static volatile NativeWebRtcEngine engine;
@@ -45,6 +46,14 @@ public class NativeCallService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? ACTION_START : intent.getAction();
+        if (ACTION_END_NOTIFICATION.equals(action)) {
+            MainActivity.dispatchNativeEndFromNotification();
+            NativeWebRtcEngine current = engine;
+            if (current != null) current.closeAll();
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             stopForeground(true);
             stopSelf();
@@ -54,6 +63,10 @@ public class NativeCallService extends Service {
         open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pending = PendingIntent.getActivity(this, 8105, open,
             PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
+        Intent end = new Intent(this, NativeCallService.class);
+        end.setAction(ACTION_END_NOTIFICATION);
+        PendingIntent endPending = PendingIntent.getService(this, 8106, end,
+            PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         Notification notification = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Shine World call is active")
@@ -61,6 +74,7 @@ public class NativeCallService extends Service {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setOngoing(true)
             .setContentIntent(pending)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "End call", endPending)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
