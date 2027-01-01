@@ -25,27 +25,28 @@ public final class AppUpdateHelper {
   else activity.registerReceiver(downloadReceiver,filter);
   receiverRegistered=true;
  }
- public void checkForUpdateOnLaunch(){
+ public void checkForUpdateOnLaunch(Runnable continueIntoApp){
   new Thread(()->{
    try{
     JSONObject response=getJson(API+"?mode=release");
     JSONObject release=response.optJSONObject("release");
-    if(release==null)return;
+    if(release==null){activity.runOnUiThread(continueIntoApp);return;}
     String latest=release.optString("version","");
     String installed=getInstalledVersionName();
-    if(latest.isEmpty()||compareVersions(latest,installed)<=0)return;
+    if(latest.isEmpty()||compareVersions(latest,installed)<=0){activity.runOnUiThread(continueIntoApp);return;}
     activity.runOnUiThread(()->{
      if(activity.isFinishing()||activity.isDestroyed())return;
      new AlertDialog.Builder(activity)
       .setTitle("নতুন Shine World আপডেট পাওয়া গেছে")
       .setMessage("বর্তমান ভার্সন: "+installed+"\nনতুন ভার্সন: "+latest+"\n\nএখনই আপডেট করবেন?")
       .setCancelable(false)
-      .setNegativeButton("পরে",(dialog,which)->dialog.dismiss())
-      .setPositiveButton("এখনই আপডেট",(dialog,which)->downloadUpdate())
+      .setNegativeButton("পরে",(dialog,which)->{dialog.dismiss();continueIntoApp.run();})
+      .setPositiveButton("এখনই আপডেট",(dialog,which)->{continueIntoApp.run();downloadUpdate();})
+      .setOnCancelListener(dialog->continueIntoApp.run())
       .show();
     });
    }catch(Exception ignored){
-    // Keep the app usable when the release service is temporarily unavailable.
+    activity.runOnUiThread(continueIntoApp);
    }
   }).start();
  }
