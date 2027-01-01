@@ -72,6 +72,22 @@ public class MainActivity extends Activity {
         }
     };
 
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String callId = intent == null ? null : intent.getStringExtra("call_id");
+        if (callId != null && !callId.isEmpty()) {
+            String id = JSONObject.quote(callId);
+            Runnable dispatch = new Runnable() {
+                @Override public void run() {
+                    if (web == null) return;
+                    web.evaluateJavascript("(function(){if(window.shineAutoAcceptIncomingCall)window.shineAutoAcceptIncomingCall(" + id + ");else setTimeout(arguments.callee,500);})()", null);
+                }
+            };
+            handler.postDelayed(dispatch, 500);
+        }
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         currentActivity = this;
