@@ -55,7 +55,7 @@ public class ShineFirebaseMessagingService extends FirebaseMessagingService {
         if (body == null) body = "You have a new notification.";
         boolean call = "call".equalsIgnoreCase(message.getData().get("type"));
         int count = 1;
-        try { count = Math.max(1, Integer.parseInt(message.getData().getOrDefault("badge_count", "1"))); } catch (Exception ignored) {}
+        try { String badgeValue = message.getData().get("badge_count"); if (badgeValue != null) count = Math.max(1, Integer.parseInt(badgeValue)); } catch (Exception ignored) {}
         createChannels(this);
         Intent open = new Intent(this, MainActivity.class);
         open.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
