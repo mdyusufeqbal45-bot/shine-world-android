@@ -32,8 +32,11 @@ public final class AppUpdateHelper {
     JSONObject release=response.optJSONObject("release");
     if(release==null){activity.runOnUiThread(continueIntoApp);return;}
     String latest=release.optString("version","");
+    long latestCode=release.optLong("version_code",0);
     String installed=getInstalledVersionName();
-    if(latest.isEmpty()||compareVersions(latest,installed)<=0){activity.runOnUiThread(continueIntoApp);return;}
+    long installedCode=getInstalledVersionCode();
+    boolean updateAvailable=latestCode>0?latestCode>installedCode:compareVersions(latest,installed)>0;
+    if(latest.isEmpty()||!updateAvailable){activity.runOnUiThread(continueIntoApp);return;}
     activity.runOnUiThread(()->{
      if(activity.isFinishing()||activity.isDestroyed())return;
      new AlertDialog.Builder(activity)
@@ -77,6 +80,7 @@ public final class AppUpdateHelper {
   }finally{c.disconnect();}
  }
  private String getInstalledVersionName(){try{return activity.getPackageManager().getPackageInfo(activity.getPackageName(),0).versionName;}catch(Exception e){return "0";}}
+ private long getInstalledVersionCode(){try{android.content.pm.PackageInfo p=activity.getPackageManager().getPackageInfo(activity.getPackageName(),0);return Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}catch(Exception e){return 0;}}
  private static int compareVersions(String left,String right){
   String[] a=left.split("[^0-9]+"),b=right.split("[^0-9]+");int count=Math.max(a.length,b.length);
   for(int i=0;i<count;i++){long x=i<a.length&&!a[i].isEmpty()?parse(a[i]):0,y=i<b.length&&!b[i].isEmpty()?parse(b[i]):0;if(x!=y)return Long.compare(x,y);}
