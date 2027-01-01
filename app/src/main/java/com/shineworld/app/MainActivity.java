@@ -250,7 +250,7 @@ public class MainActivity extends Activity {
         if (web == null) { super.onBackPressed(); return; }
         String current = web.getUrl();
         boolean atHome = current == null || isHomeUrl(current);
-        if (web.canGoBack()) {
+        if (!atHome && web.canGoBack()) {
             web.goBack();
             exitArmed = false;
             handler.removeCallbacks(resetExitArm);
