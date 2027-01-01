@@ -55,7 +55,7 @@ public class NativeCallService extends Service {
             MainActivity.dispatchNativeMuteState(microphoneMuted);
             NotificationManager manager = getSystemService(NotificationManager.class);
             manager.notify(NOTIFICATION_ID, buildNotification());
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         if (ACTION_END_NOTIFICATION.equals(action)) {
             MainActivity.dispatchNativeEndFromNotification();
@@ -103,6 +103,7 @@ public class NativeCallService extends Service {
     }
 
     @Override public void onDestroy() {
+        MainActivity.clearNativeCallActive();
         engineReady = false;
         NativeWebRtcEngine current = engine;
         engine = null;
