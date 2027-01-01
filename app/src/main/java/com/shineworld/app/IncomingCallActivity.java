@@ -21,6 +21,10 @@ import android.widget.TextView;
 public class IncomingCallActivity extends Activity {
     private String title;
     private String body;
+    private String callId;
+    private String callerId;
+    private String callType;
+    private String callerName;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -39,6 +43,10 @@ public class IncomingCallActivity extends Activity {
         Intent source = getIntent();
         title = source.getStringExtra("call_title");
         body = source.getStringExtra("call_body");
+        callId = source.getStringExtra("call_id");
+        callerId = source.getStringExtra("caller_id");
+        callType = source.getStringExtra("call_type");
+        callerName = source.getStringExtra("caller_name");
         if (title == null) title = "Incoming Shine World call";
         if (body == null) body = "Open Shine World to answer the call.";
 
@@ -70,7 +78,7 @@ public class IncomingCallActivity extends Activity {
         detail.setGravity(Gravity.CENTER);
 
         Button answer = new Button(this);
-        answer.setText("Open Shine World to answer");
+        answer.setText("Answer call");
         answer.setAllCaps(false);
         answer.setTextSize(16);
         answer.setOnClickListener(v -> openCallScreen());
@@ -100,6 +108,10 @@ public class IncomingCallActivity extends Activity {
         Intent launch = new Intent(this, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
         launch.putExtra("open_incoming_call", true);
+        launch.putExtra("call_id", callId);
+        launch.putExtra("caller_id", callerId);
+        launch.putExtra("call_type", callType);
+        launch.putExtra("caller_name", callerName);
         startActivity(launch);
         finish();
     }
