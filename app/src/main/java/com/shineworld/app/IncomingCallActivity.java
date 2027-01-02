@@ -8,6 +8,7 @@ import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -77,36 +78,84 @@ public class IncomingCallActivity extends Activity {
         detail.setTextSize(16);
         detail.setGravity(Gravity.CENTER);
 
-        Button answer = new Button(this);
-        answer.setText("Answer call");
-        answer.setAllCaps(false);
-        answer.setTextSize(16);
-        answer.setOnClickListener(v -> openCallScreen());
+        TextView declineIcon = makeCallButton(Color.rgb(255, 255, 255), new int[]{Color.rgb(255, 91, 105), Color.rgb(171, 0, 38)}, "☎", 135);
+        declineIcon.setContentDescription("Decline call");
+        declineIcon.setOnClickListener(v -> declineCall());
 
-        Button dismiss = new Button(this);
-        dismiss.setText("Decline call");
-        dismiss.setAllCaps(false);
-        dismiss.setOnClickListener(v -> {
-            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(8104);
-            Intent decline = new Intent(this, MainActivity.class);
-            decline.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            decline.putExtra("decline_incoming_call", true);
-            decline.putExtra("call_id", callId);
-            decline.putExtra("caller_id", callerId);
-            startActivity(decline);
-            finish();
-        });
+        TextView answerIcon = makeCallButton(Color.WHITE, new int[]{Color.rgb(82, 239, 164), Color.rgb(0, 119, 73)}, "☎", -45);
+        answerIcon.setContentDescription("Answer call");
+        answerIcon.setOnClickListener(v -> openCallScreen());
 
         root.addView(brand, new LinearLayout.LayoutParams(-1, -2));
         root.addView(heading, new LinearLayout.LayoutParams(-1, -2));
         root.addView(detail, new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout.LayoutParams answerParams = new LinearLayout.LayoutParams(-1, -2);
-        answerParams.topMargin = dp(42);
-        root.addView(answer, answerParams);
-        LinearLayout.LayoutParams dismissParams = new LinearLayout.LayoutParams(-1, -2);
-        dismissParams.topMargin = dp(10);
-        root.addView(dismiss, dismissParams);
+
+        View spacer = new View(this);
+        root.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        actions.setPadding(0, dp(18), 0, dp(12));
+
+        LinearLayout declineColumn = new LinearLayout(this);
+        declineColumn.setOrientation(LinearLayout.VERTICAL);
+        declineColumn.setGravity(Gravity.CENTER);
+        declineColumn.addView(declineIcon, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        TextView declineLabel = callLabel("Decline");
+        declineColumn.addView(declineLabel);
+
+        LinearLayout answerColumn = new LinearLayout(this);
+        answerColumn.setOrientation(LinearLayout.VERTICAL);
+        answerColumn.setGravity(Gravity.CENTER);
+        answerColumn.addView(answerIcon, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        TextView answerLabel = callLabel("Answer");
+        answerColumn.addView(answerLabel);
+
+        LinearLayout.LayoutParams actionCol = new LinearLayout.LayoutParams(0, -2, 1f);
+        actions.addView(declineColumn, actionCol);
+        actions.addView(answerColumn, new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(actions, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
+    }
+
+    private TextView makeCallButton(int iconColor, int[] colors, String glyph, float rotation) {
+        TextView button = new TextView(this);
+        button.setText(glyph);
+        button.setTextColor(iconColor);
+        button.setTextSize(38);
+        button.setGravity(Gravity.CENTER);
+        button.setRotation(rotation);
+        android.graphics.drawable.GradientDrawable face = new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, colors);
+        face.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        face.setStroke(dp(2), Color.argb(150, 255, 255, 255));
+        button.setBackground(face);
+        button.setElevation(dp(14));
+        button.setClickable(true);
+        button.setFocusable(true);
+        return button;
+    }
+
+    private TextView callLabel(String value) {
+        TextView label = new TextView(this);
+        label.setText(value);
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(13);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(9), 0, 0);
+        return label;
+    }
+
+    private void declineCall() {
+        ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).cancel(8104);
+        Intent decline = new Intent(this, MainActivity.class);
+        decline.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+        decline.putExtra("decline_incoming_call", true);
+        decline.putExtra("call_id", callId);
+        decline.putExtra("caller_id", callerId);
+        startActivity(decline);
+        finish();
     }
 
     private void openCallScreen() {
