@@ -25,6 +25,11 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.Button;
+import android.widget.TextView;
+import android.widget.LinearLayout;
+import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
@@ -35,6 +40,10 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private static final String HOME = "https://incognitoo.dpdns.org/";
     private WebView web;
+    private FrameLayout appFrame;
+    private View callPipView;
+    private TextView pipTitle;
+    private TextView pipStatus;
     private AppUpdateHelper appUpdateHelper;
     private boolean exitArmed = false;
     private boolean returningHome = false;
@@ -116,20 +125,21 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(android.graphics.Color.rgb(8,13,28));
         getWindow().setNavigationBarColor(android.graphics.Color.BLACK);
         getWindow().getDecorView().setSystemUiVisibility(0);
-        FrameLayout frame = new FrameLayout(this);
+        appFrame = new FrameLayout(this);
         web = new WebView(this);
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgressTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb(224,183,83)));
         FrameLayout.LayoutParams bar = new FrameLayout.LayoutParams(-1, dp(3));
-        frame.addView(web, new FrameLayout.LayoutParams(-1,-1));
-        frame.addView(progress, bar);
+        appFrame.addView(web, new FrameLayout.LayoutParams(-1,-1));
+        appFrame.addView(progress, bar);
+        createCallPipView();
         appUpdateHelper = new AppUpdateHelper(this);
         swipeRefresh = new SwipeRefreshLayout(this);
         swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
         swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && web.canScrollVertically(-1));
         swipeRefresh.setOnRefreshListener(() -> { if (web != null) web.reload(); else swipeRefresh.setRefreshing(false); });
-        swipeRefresh.addView(frame, new android.view.ViewGroup.LayoutParams(-1,-1));
+        swipeRefresh.addView(appFrame, new android.view.ViewGroup.LayoutParams(-1,-1));
         setContentView(swipeRefresh);
 
         WebSettings settings = web.getSettings();
@@ -388,6 +398,18 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { android.util.Log.e("ShineWorldCall", "Could not start call service", e); }
             });
         }
+        @JavascriptInterface public void outgoingCallRinging(String peerName) {
+            runOnUiThread(() -> {
+                updateCallPipState(peerName, "Calling…");
+                try { startService(new Intent(MainActivity.this, NativeCallService.class).setAction(NativeCallService.ACTION_OUTGOING_RING)); } catch (Exception e) { android.util.Log.e("ShineWorldCall", "Outgoing ringtone start failed", e); }
+            });
+        }
+        @JavascriptInterface public void callConnected(String peerName) {
+            runOnUiThread(() -> {
+                updateCallPipState(peerName, "Call connected");
+                try { startService(new Intent(MainActivity.this, NativeCallService.class).setAction(NativeCallService.ACTION_RING_STOP)); } catch (Exception ignored) {}
+            });
+        }
         @JavascriptInterface public void callEnded() {
             nativeCallActive = false;
             runOnUiThread(() -> { try { stopService(new Intent(MainActivity.this, NativeCallService.class)); } catch (Exception ignored) {} });
@@ -453,6 +475,62 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
     }
+    private void createCallPipView() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.HORIZONTAL);
+        panel.setGravity(Gravity.CENTER_VERTICAL);
+        panel.setPadding(dp(14), dp(9), dp(10), dp(9));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(28, 39, 49));
+        bg.setCornerRadius(dp(18));
+        bg.setStroke(dp(1), Color.rgb(76, 94, 108));
+        panel.setBackground(bg);
+        LinearLayout labels = new LinearLayout(this);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setGravity(Gravity.CENTER_VERTICAL);
+        pipTitle = new TextView(this);
+        pipTitle.setText("Shine World call");
+        pipTitle.setTextColor(Color.WHITE);
+        pipTitle.setTextSize(14);
+        pipTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        pipStatus = new TextView(this);
+        pipStatus.setText("Call active");
+        pipStatus.setTextColor(Color.LTGRAY);
+        pipStatus.setTextSize(11);
+        labels.addView(pipTitle);
+        labels.addView(pipStatus);
+        panel.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        Button end = new Button(this);
+        end.setText("End");
+        end.setTextColor(Color.WHITE);
+        end.setTextSize(12);
+        end.setAllCaps(false);
+        end.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(225, 0, 84)));
+        end.setOnClickListener(v -> {
+            Intent stop = new Intent(this, NativeCallService.class);
+            stop.setAction(NativeCallService.ACTION_END_NOTIFICATION);
+            try { if (Build.VERSION.SDK_INT >= 26) startForegroundService(stop); else startService(stop); } catch (Exception e) { android.util.Log.e("ShineWorldCall", "PiP end action failed", e); }
+        });
+        panel.addView(end, new LinearLayout.LayoutParams(dp(64), dp(42)));
+        callPipView = panel;
+        callPipView.setVisibility(View.GONE);
+        appFrame.addView(callPipView, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void updateCallPipState(String name, String state) {
+        if (pipTitle != null) pipTitle.setText(name == null || name.isEmpty() ? "Shine World call" : name);
+        if (pipStatus != null) pipStatus.setText(state == null || state.isEmpty() ? "Call active" : state);
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPip, newConfig);
+        if (web != null) web.setVisibility(inPip ? View.GONE : View.VISIBLE);
+        if (progress != null) progress.setVisibility(inPip ? View.GONE : View.VISIBLE);
+        if (callPipView != null) callPipView.setVisibility(inPip ? View.VISIBLE : View.GONE);
+        if (inPip && swipeRefresh != null) swipeRefresh.setEnabled(false);
+        else if (swipeRefresh != null) swipeRefresh.setEnabled(true);
+    }
+
     private java.util.List<RemoteAction> buildCallPipActions() {
         Intent mute = new Intent(this, NativeCallService.class);
         mute.setAction(NativeCallService.ACTION_TOGGLE_MUTE);
