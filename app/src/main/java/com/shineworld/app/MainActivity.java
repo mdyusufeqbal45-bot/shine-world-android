@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
     private final Runnable resetExitArm = () -> exitArmed = false;
     private ProgressBar progress;
     private SwipeRefreshLayout swipeRefresh;
+    // Tracks scrollable webpage containers, including nested divs inside linked pages.
+    private volatile boolean pageCanScrollUp = false;
     private android.webkit.ValueCallback<Uri[]> fileCallback;
     private static final int FILE_CHOOSER = 701;
     private static final int WEB_PERMISSION_REQUEST = 702;
@@ -137,7 +139,7 @@ public class MainActivity extends Activity {
         appUpdateHelper = new AppUpdateHelper(this);
         swipeRefresh = new SwipeRefreshLayout(this);
         swipeRefresh.setColorSchemeColors(android.graphics.Color.rgb(224,183,83));
-        swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && web.canScrollVertically(-1));
+        swipeRefresh.setOnChildScrollUpCallback((parent, child) -> web != null && (pageCanScrollUp || web.getScrollY() > 0 || web.canScrollVertically(-1)));
         swipeRefresh.setOnRefreshListener(() -> { if (web != null) web.reload(); else swipeRefresh.setRefreshing(false); });
         swipeRefresh.addView(appFrame, new android.view.ViewGroup.LayoutParams(-1,-1));
         setContentView(swipeRefresh);
@@ -181,6 +183,9 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view,url);
+                // Let native pull-to-refresh know when the actual page or a nested scroll container is above its top.
+                view.evaluateJavascript("(function(){try{if(window.__shinePullScrollInstalled)return;window.__shinePullScrollInstalled=true;function update(t){let can=false;try{const root=document.scrollingElement||document.documentElement;if(root&&root.scrollTop>0)can=true;let e=t&&t.nodeType===1?t:t&&t.parentElement;while(e&&!can){const s=getComputedStyle(e),oy=s.overflowY;if((oy==='auto'||oy==='scroll'||oy==='overlay')&&e.scrollHeight>e.clientHeight+1&&e.scrollTop>0)can=true;e=e.parentElement;}if(window.ShineAndroid&&ShineAndroid.setPageCanScrollUp)ShineAndroid.setPageCanScrollUp(!!can);}catch(x){}}document.addEventListener('touchstart',e=>update(e.target),true);document.addEventListener('scroll',e=>update(e.target===document?document.scrollingElement:e.target),true);window.addEventListener('scroll',()=>update(document.scrollingElement),true);document.addEventListener('touchend',()=>update(document.scrollingElement),true);update(document.scrollingElement);}catch(e){}})();", null);
+
                 progress.setVisibility(View.GONE);
                 if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
                 view.evaluateJavascript("(function(){try{document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self'));const mo=new MutationObserver(()=>document.querySelectorAll('a[target=\\\"_blank\\\"]').forEach(a=>a.setAttribute('target','_self')));mo.observe(document.documentElement,{childList:true,subtree:true});window.open=function(u){if(u)location.href=u;return window;};}catch(e){}})();", null);
@@ -327,6 +332,7 @@ public class MainActivity extends Activity {
 
     private class AuthBridge {
         @JavascriptInterface public boolean isNativeApp() { return true; }
+        @JavascriptInterface public void setPageCanScrollUp(boolean canScrollUp) { pageCanScrollUp = canScrollUp; }
         @JavascriptInterface public void startNativeCall(String callbackId) {
             runOnUiThread(() -> {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
