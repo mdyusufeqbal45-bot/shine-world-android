@@ -20,6 +20,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.ContentValues;
+import android.provider.MediaStore;
+import android.util.Base64;
+import java.io.OutputStream;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -331,8 +335,47 @@ public class MainActivity extends Activity {
     }
 
     private class AuthBridge {
-        @JavascriptInterface public boolean isNativeApp() { return true; }
+        @JavascriptInterface public boolean isNativeApp() { return false; }
         @JavascriptInterface public void setPageCanScrollUp(boolean canScrollUp) { pageCanScrollUp = canScrollUp; }
+        @JavascriptInterface public void saveStoryJpeg(String base64, String callbackId) {
+            try {
+                if (base64 == null || base64.isEmpty()) throw new IllegalArgumentException("Story image data is empty.");
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (bytes.length == 0 || bytes.length > 12 * 1024 * 1024) throw new IllegalArgumentException("Story JPEG is empty or too large.");
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Images.Media.DISPLAY_NAME, "Shine-World-Story-" + System.currentTimeMillis() + ".jpg");
+                values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                if (Build.VERSION.SDK_INT >= 29) {
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Shine World");
+                    values.put(MediaStore.Images.Media.IS_PENDING, 1);
+                }
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new IllegalStateException("Android could not create the image file.");
+                try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+                    if (output == null) throw new IllegalStateException("Could not open the image file.");
+                    output.write(bytes);
+                    output.flush();
+                } catch (Exception writeError) {
+                    getContentResolver().delete(uri, null, null);
+                    throw writeError;
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Images.Media.IS_PENDING, 0);
+                    getContentResolver().update(uri, ready, null, null);
+                }
+                runOnUiThread(() -> {
+                    Toast.makeText(MainActivity.this, "Story saved to Pictures/Shine World", Toast.LENGTH_LONG).show();
+                    if (web != null && callbackId != null) web.evaluateJavascript("window.__shineStorySaveResolve&&window.__shineStorySaveResolve(" + JSONObject.quote(callbackId) + ",true," + JSONObject.quote(uri.toString()) + ");", null);
+                });
+            } catch (Exception error) {
+                String message = error.getMessage() == null ? "Could not save Story JPEG." : error.getMessage();
+                runOnUiThread(() -> {
+                    Toast.makeText(MainActivity.this, "Story save failed: " + message, Toast.LENGTH_LONG).show();
+                    if (web != null && callbackId != null) web.evaluateJavascript("window.__shineStorySaveResolve&&window.__shineStorySaveResolve(" + JSONObject.quote(callbackId) + ",false," + JSONObject.quote(message) + ");", null);
+                });
+            }
+        }
         @JavascriptInterface public void startNativeCall(String callbackId) {
             runOnUiThread(() -> {
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
