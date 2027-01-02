@@ -404,6 +404,12 @@ public class MainActivity extends Activity {
                 try { startService(new Intent(MainActivity.this, NativeCallService.class).setAction(NativeCallService.ACTION_OUTGOING_RING)); } catch (Exception e) { android.util.Log.e("ShineWorldCall", "Outgoing ringtone start failed", e); }
             });
         }
+        @JavascriptInterface public void outgoingCallAnswered(String peerName) {
+            runOnUiThread(() -> {
+                updateCallPipState(peerName, "Connecting…");
+                try { startService(new Intent(MainActivity.this, NativeCallService.class).setAction(NativeCallService.ACTION_RING_STOP)); } catch (Exception ignored) {}
+            });
+        }
         @JavascriptInterface public void callConnected(String peerName) {
             runOnUiThread(() -> {
                 updateCallPipState(peerName, "Call connected");
