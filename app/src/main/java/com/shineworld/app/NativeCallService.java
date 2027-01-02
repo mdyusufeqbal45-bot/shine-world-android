@@ -40,16 +40,9 @@ public class NativeCallService extends Service {
             channel.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(channel);
         }
-        if (engine == null) {
-            engine = new NativeWebRtcEngine(getApplicationContext(), (peerId, state) -> {
-                Log.i("ShineWorldWebRTC", peerId + " state=" + state);
-                MainActivity.dispatchNativePeerState(peerId, state);
-            });
-            engine.initialize(new NativeWebRtcEngine.Callback() {
-                @Override public void success(String value) { engineReady = true; Log.i("ShineWorldWebRTC", "Native audio engine ready"); }
-                @Override public void error(String message) { engineReady = false; Log.e("ShineWorldWebRTC", message); }
-            });
-        }
+        // Audio capture and peer connections are handled by Android WebView's
+        // supported WebRTC implementation. Keep this foreground service only
+        // for the active-call notification and background lifetime.
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
